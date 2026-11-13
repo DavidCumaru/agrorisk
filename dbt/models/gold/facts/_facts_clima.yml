@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: fct_clima_municipio_safra
+    description: >
+      Clima de cada safra por município × ciclo, agregado por janela fenológica (plantio de
+      referência do ZARC + fases do seed_fenologia). Grão: município × ciclo × safra.
+      Cobre 1990/91 até a safra corrente; safras em andamento têm flag_ciclo_completo = false.
+      Uso: features do modelo de perda (Fase 4) e reamostragem de cenários ENSO (Fase 5).
+      Limitações: clima num ponto por município (grade MERRA-2 ~50 km; vizinhos podem repetir
+      valores) e data de plantio fixa entre anos (docs/adr/0007, 0008).
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo, safra_inicio]}
+    columns:
+      - name: cd_municipio_ibge
+        description: Código IBGE do município (FK dim_municipio).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_municipio'), field: cd_municipio_ibge}
+      - name: uf
+        description: Sigla da UF.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [PR, SC, RS]}
+      - name: ciclo
+        description: soja | milho_1a_safra | milho_2a_safra | trigo (FK dim_cultura).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [soja, milho_1a_safra, milho_2a_safra, trigo]}
+          - relationships:
+              arguments: {to: ref('dim_cultura'), field: ciclo}
+      - name: cultura
+        description: soja | milho | trigo.
+      - name: safra_inicio
+        description: Ano em que a safra começa (2021 = safra 2021/22). FK dim_safra.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_safra'), field: safra_inicio}
+      - name: ano_safra
+        description: Rótulo 'aaaa/aa' da safra.
+      - name: dt_plantio
+        description: Data de plantio de referência da safra (mesmo dia/mês em todos os anos).
+        data_tests: [not_null]
+      - name: origem_plantio
+        description: De onde veio a data de plantio. zarc_municipio, ou mediana da UF/escopo quando o município não tem zoneamento para o ciclo.
+      - name: dt_inicio_ciclo
+        description: Início da primeira fase (= dt_plantio).
+      - name: dt_fim_ciclo
+        description: Fim (exclusivo) da última fase (colheita).
+      - name: dias_esperados
+        description: Duração do ciclo em dias, segundo o seed_fenologia.
+      - name: dias_observados
+        description: Dias do ciclo com precipitação disponível na fonte.
+      - name: flag_ciclo_completo
+        description: true quando todos os dias do ciclo têm dado. Só essas safras entram na climatologia e no treino.
+        data_tests: [not_null]
+      - name: zarc_decendios_risco20
+        description: "[pré-safra] Quantos decêndios têm risco ZARC de 20% no município: largura da janela favorável, um proxy de aptidão climática. 0 = sem zoneamento."
+      - name: oni_pre_plantio
+        description: "[pré-safra] ONI da estação centrada 2 meses antes do plantio (termina no mês anterior ao plantio, já publicada). Sem vazamento de informação futura."
+      - name: fase_enso_pre_plantio
+        description: "[pré-safra] Fase ENSO (regra NOAA) nessa estação: el_nino | la_nina | neutro."
+      - name: oni_trimestre_plantio
+        description: "[realizado] ONI da estação centrada no mês do plantio (usa 1 mês após o plantio)."
+      - name: fase_enso_plantio
+        description: "[realizado] Fase ENSO da estação centrada no plantio. Base da classificação de cenários."
+        data_tests:
+          - accepted_values:
+              arguments: {values: [el_nino, la_nina, neutro]}
+      - name: prec_ciclo_mm
+        description: "[realizado] Precipitação acumulada no ciclo inteiro (mm)."
+        data_tests:
+          - not_null:
+              config: {where: "flag_ciclo_completo"}
+          - valor_entre:
+              arguments: {min_value: 0}
+      - name: prec_ciclo_clim_mm
+        description: Média 1991-2020 de prec_ciclo_mm no mesmo município × ciclo (safras completas).
+      - name: prec_ciclo_anomalia_pct
+        description: "[realizado] (prec_ciclo / climatologia - 1) × 100. Negativo = safra mais seca que o normal."
+      - name: prec_estabelecimento_mm
+        description: "[realizado] Precipitação na fase de estabelecimento (plantio/emergência)."
+      - name: prec_reprodutivo_mm
+        description: "[realizado] Precipitação no florescimento + enchimento, o período mais sensível à seca."
+      - name: prec_reprodutivo_anomalia_pct
+        description: "[realizado] Anomalia (%) da precipitação reprodutiva frente à climatologia 1991-2020."
+      - name: prec_colheita_mm
+        description: "[realizado] Precipitação na colheita (excesso causa perda de qualidade e de grãos)."
+      - name: prec_colheita_anomalia_pct
+        description: "[realizado] Anomalia (%) da precipitação na colheita."
+      - name: dias_chuva_forte_colheita
+        description: "[realizado] Dias com precipitação >= 20 mm na colheita."
+      - name: max_dias_secos_ciclo
+        description: "[realizado] Maior sequência de dias consecutivos com chuva < 1 mm no ciclo."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 150}
+      - name: max_dias_secos_reprodutivo
+        description: "[realizado] Maior sequência de dias secos (< 1 mm) dentro do florescimento + enchimento."
+      - name: dias_tmax32_florescimento
+        description: "[realizado] Dias com Tmax > 32 °C no florescimento (estresse térmico, abortamento de flores)."
+      - name: tmax_media_florescimento
+        description: "[realizado] Tmax média no florescimento (°C)."
+      - name: dias_geada_reprodutivo
+        description: "[realizado] Dias com Tmin do ar <= 2 °C no florescimento + enchimento (proxy de geada; relevante para trigo e milho 2ª safra)."
+      - name: dias_geada_ciclo
+        description: "[realizado] Dias com Tmin do ar <= 2 °C no ciclo inteiro, inclusive maturação e colheita (geada tardia na safrinha)."
+      - name: tmin_minima_ciclo
+        description: "[realizado] Menor Tmin do ciclo (°C)."
+      - name: rad_media_ciclo_mj_m2
+        description: "[realizado] Radiação solar média diária no ciclo (MJ/m²/dia)."
+      - name: spi1_florescimento
+        description: "[realizado] SPI de 1 mês no mês central do florescimento (< -1 = seco; < -1,5 = muito seco)."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: -5, max_value: 5}
+      - name: spi3_fim_enchimento
+        description: "[realizado] SPI de 3 meses no mês em que termina o enchimento (seca acumulada no período reprodutivo)."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: -5, max_value: 5}
+      - name: safras_na_climatologia
+        description: Número de safras completas de 1991-2020 usadas na climatologia (esperado 30; menos indica série curta).

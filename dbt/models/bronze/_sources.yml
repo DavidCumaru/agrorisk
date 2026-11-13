@@ -52,3 +52,59 @@ sources:
           loaded_at_field: "cast(_extracted_at as timestamp)"
           freshness:
             warn_after: {count: 400, period: day}
+
+      # ---------------------------------------------------------------- Fase 2
+      - name: ibge_malha_municipios
+        description: Ponto de consulta do clima por município (centroide ou ponto interno) e polígono em WKT.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/ibge/malha_municipios/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 400, period: day}
+
+      - name: clima_power_diario
+        description: Clima diário NASA POWER (MERRA-2 0,5° x 0,625°; radiação CERES) no ponto de cada município, desde 1991.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/clima/power_diario/*/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 45, period: day}
+
+      - name: enso_oni
+        description: ONI (NOAA CPC), anomalia trimestral móvel de TSM no Niño 3.4, desde 1950.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/enso/oni/part.parquet')"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 45, period: day}
+
+      - name: zarc_tabua_risco
+        description: Tábua de risco do ZARC (MAPA), janelas de plantio por decêndio (dec1..dec36 = risco 20/30/40%, 0 = não indicado).
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/zarc/tabua_risco/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 400, period: day}
+
+      # ---------------------------------------------------------------- Fase 3
+      - name: pam_producao
+        description: PAM (IBGE/SIDRA tabelas 1612 e 839), formato longo como veio, por tabela × produto × UF.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/pam/*/*/*/part.parquet', hive_partitioning = true, hive_types_autocast = false)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 400, period: day}
+
+      - name: ibge_bioma
+        description: Bioma predominante por município (IBGE, 2024).
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/ibge/bioma/part.parquet')"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 400, period: day}

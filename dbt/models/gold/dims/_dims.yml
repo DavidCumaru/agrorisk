@@ -1,0 +1,139 @@
+version: 2
+
+models:
+  - name: dim_municipio
+    description: Dimensão município (PR, SC, RS). Grão = município. Chave = cd_municipio_ibge.
+    columns:
+      - name: cd_municipio_ibge
+        description: Código IBGE do município (7 dígitos). Chave primária.
+        data_tests: [unique, not_null]
+      - name: nm_municipio
+        description: Nome do município (IBGE).
+        data_tests: [not_null]
+      - name: uf
+        description: Sigla da UF.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [PR, SC, RS]}
+      - name: uf_nome
+        description: Nome da UF.
+      - name: uf_codigo_ibge
+        description: Código IBGE da UF (2 dígitos).
+      - name: cd_mesorregiao
+        description: Código da mesorregião geográfica (IBGE). Bloco da validação espacial.
+        data_tests: [not_null]
+      - name: nm_mesorregiao
+        description: Nome da mesorregião.
+      - name: cd_microrregiao
+        description: Código da microrregião.
+      - name: nm_microrregiao
+        description: Nome da microrregião.
+      - name: cd_regiao_intermediaria
+        description: Código da região geográfica intermediária (IBGE 2017).
+      - name: nm_regiao_intermediaria
+        description: Nome da região intermediária.
+      - name: cd_regiao_imediata
+        description: Código da região geográfica imediata (IBGE 2017).
+      - name: nm_regiao_imediata
+        description: Nome da região imediata.
+      - name: bioma
+        description: Bioma predominante (maior área) no município, IBGE 2024. No escopo, Mata Atlântica (1.030), Pampa (160) e um enclave de Cerrado (Jaguariaíva, PR).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ["Mata Atlântica", "Pampa", "Cerrado"]}
+      - name: ponto_lat
+        description: Latitude do ponto de consulta do clima (centroide ou ponto interno), graus.
+        data_tests:
+          - not_null:
+              config: {tags: [base_completa]}  # todo município tem clima
+      - name: ponto_lon
+        description: Longitude do ponto de consulta do clima, graus.
+        data_tests:
+          - not_null:
+              config: {tags: [base_completa]}  # todo município tem clima
+      - name: metodo_ponto
+        description: centroide | ponto_interno (centroide fora do polígono).
+      - name: area_km2_aprox
+        description: Área aproximada do município (km², projeção equiretangular local).
+      - name: celula_clima_id
+        description: Identificador da célula da grade MERRA-2 (NASA POWER). Municípios com o mesmo id têm o mesmo clima. 182 células para 1.191 municípios.
+        data_tests:
+          - not_null:
+              config: {tags: [base_completa]}  # todo município tem clima
+      - name: cd_municipio_sicor
+        description: Código do município no SICOR/BCB (codCadMu), para cruzar com bases internas de crédito rural.
+
+  - name: dim_cultura
+    description: Dimensão cultura no grão de ciclo, incluindo o milho sem ciclo da MDCR. Chave = ciclo.
+    columns:
+      - name: ciclo
+        description: soja | milho_1a_safra | milho_2a_safra | trigo | milho_sem_ciclo. Chave primária.
+        data_tests: [unique, not_null]
+      - name: cultura
+        description: soja | milho | trigo.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [soja, milho, trigo]}
+      - name: nm_exibicao
+        description: Nome para relatórios.
+      - name: estacao
+        description: verao | safrinha | inverno | verao_e_safrinha.
+      - name: duracao_ciclo_dias
+        description: Duração do ciclo usada nas janelas fenológicas (seed_fenologia).
+      - name: quantil_plantio
+        description: Posição do plantio de referência na janela de risco 20% do ZARC.
+      - name: nm_cultura_psr
+        description: Nome da cultura no PSR (NM_CULTURA_GLOBAL).
+      - name: cd_produto_mdcr
+        description: Código do produto na MDCR (cdProduto).
+      - name: cd_produto_pam
+        description: Código do produto na PAM/SIDRA (classificação 81).
+      - name: nm_cultura_zarc
+        description: Nome(s) da cultura no ZARC (muda entre safras, por isso pode haver mais de um).
+
+  - name: dim_safra
+    description: Dimensão safra, de 1990/91 até a próxima. Chave = safra_inicio.
+    columns:
+      - name: safra_inicio
+        description: Ano de início da safra (2021 = 2021/22). Chave primária.
+        data_tests: [unique, not_null]
+      - name: ano_safra
+        description: Rótulo 'aaaa/aa'.
+        data_tests: [not_null]
+      - name: oni_son
+        description: ONI da estação set-out-nov do ano de início (primavera).
+      - name: fase_enso_safra
+        description: Fase ENSO (regra NOAA) na primavera do ano de início. Classifica a safra nos cenários. nao_observada = estação ainda não publicada.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [el_nino, la_nina, neutro, nao_observada]}
+      - name: oni_mjj
+        description: ONI da estação mai-jun-jul (plantio do trigo).
+      - name: fase_enso_mjj
+        description: Fase ENSO em mai-jun-jul.
+      - name: na_normal_climatologica
+        description: Safra dentro da normal 1991-2020 (usada na climatologia e no cenário base).
+      - name: tem_dado_psr
+        description: Safra dentro do intervalo coberto pelo PSR.
+      - name: tem_dado_credito
+        description: Safra dentro do intervalo coberto pela MDCR.
+
+  - name: dim_cenario
+    description: Cenários climáticos da Fase 5. Chave = cenario.
+    columns:
+      - name: cenario
+        description: base | la_nina | el_nino | estresse_p95. Chave primária.
+        data_tests: [unique, not_null]
+      - name: nm_cenario
+        description: Nome para relatórios.
+      - name: ordem
+        description: Ordem de exibição.
+      - name: fase_enso_filtro
+        description: Fase ENSO das safras reamostradas (vazio = todas as safras da normal).
+      - name: quantil
+        description: Quantil da distribuição simulada (só no cenário de estresse).
+      - name: descricao
+        description: Definição do cenário.

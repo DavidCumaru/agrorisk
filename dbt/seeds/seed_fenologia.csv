@@ -1,0 +1,21 @@
+ciclo,fase,ordem,dia_inicio,dia_fim,descricao
+soja,estabelecimento,1,0,30,Semeadura à emergência e início do vegetativo
+soja,vegetativo,2,30,60,Vegetativo (V3 a Vn)
+soja,florescimento,3,60,85,Florescimento (R1-R2): sensível a déficit hídrico e calor
+soja,enchimento,4,85,110,Formação e enchimento de grãos (R3-R6): o mais sensível à seca
+soja,colheita,5,110,135,Maturação e colheita (R7-R8): sensível a chuva excessiva
+milho_1a_safra,estabelecimento,1,0,30,Semeadura à V4
+milho_1a_safra,vegetativo,2,30,60,Vegetativo (V5 a VT)
+milho_1a_safra,florescimento,3,60,85,Pendoamento e florescimento (VT-R1): pico de sensibilidade
+milho_1a_safra,enchimento,4,85,120,Enchimento de grãos (R2-R5)
+milho_1a_safra,colheita,5,120,150,Maturação e colheita
+milho_2a_safra,estabelecimento,1,0,25,Semeadura à V4 (safrinha em jan-mar)
+milho_2a_safra,vegetativo,2,25,50,Vegetativo
+milho_2a_safra,florescimento,3,50,75,Florescimento (VT-R1)
+milho_2a_safra,enchimento,4,75,105,Enchimento: exposto a geada de outono
+milho_2a_safra,colheita,5,105,130,Maturação e colheita
+trigo,estabelecimento,1,0,30,Semeadura à emergência e perfilhamento inicial
+trigo,vegetativo,2,30,75,Perfilhamento e alongamento
+trigo,florescimento,3,75,100,Espigamento e antese: sensível a geada
+trigo,enchimento,4,100,125,Enchimento de grãos
+trigo,colheita,5,125,145,Maturação e colheita: sensível a chuva excessiva

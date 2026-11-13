@@ -1,0 +1,137 @@
+version: 2
+
+models:
+  - name: fct_apolice_psr
+    description: >
+      Fato apólice do PSR no escopo do MVP (PR/SC/RS × soja, milho 1ª/2ª, trigo). Grão = apólice.
+      Valores nominais e em R$ do mês-base do IPCA (sufixo _real). Fonte do alvo da modelagem.
+    columns:
+      - name: id_proposta
+        description: Identificador da proposta no SISSER. Chave primária.
+        data_tests: [unique, not_null]
+      - name: cd_municipio_ibge
+        description: Município da propriedade (FK dim_municipio). NULL quando o geocódigo da fonte é inválido.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipio'), field: cd_municipio_ibge}
+      - name: ciclo
+        description: FK dim_cultura.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_cultura'), field: ciclo}
+      - name: safra_inicio
+        description: FK dim_safra (regra de ano-safra pela data da proposta).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_safra'), field: safra_inicio}
+      - name: uf
+        description: UF da propriedade.
+      - name: cultura
+        description: soja | milho | trigo.
+      - name: seguradora
+        description: Razão social da seguradora.
+      - name: tipo_seguro
+        description: PRODUTIVIDADE | CUSTEIO | ... (NULL em todo 2006-2015, ausente na fonte).
+      - name: dt_proposta
+        description: Data de contratação da proposta (referência do ano-safra).
+      - name: dt_apolice
+        description: Data de emissão da apólice.
+      - name: dt_inicio_vigencia
+        description: Início de vigência (NULL quando a fonte traz data de carga).
+      - name: dt_fim_vigencia
+        description: Fim de vigência.
+      - name: area_segurada_ha
+        description: Área segurada (ha).
+      - name: produtividade_estimada
+        description: Produtividade estimada declarada (unidade da fonte, tipicamente kg/ha).
+      - name: produtividade_segurada
+        description: Produtividade garantida.
+      - name: nivel_cobertura
+        description: Fração coberta (0-1]; NULL quando inválida na fonte.
+      - name: taxa_premio
+        description: Prêmio / IS.
+      - name: vl_importancia_segurada
+        description: Importância segurada, R$ nominais.
+      - name: vl_premio_liquido
+        description: Prêmio líquido, R$ nominais.
+      - name: vl_subvencao_federal
+        description: Subvenção federal ao prêmio, R$ nominais.
+      - name: vl_indenizacao
+        description: Indenização paga, R$ nominais (0 sem sinistro indenizado).
+      - name: vl_importancia_segurada_real
+        description: IS em R$ do mês-base do IPCA.
+      - name: vl_premio_liquido_real
+        description: Prêmio em R$ do mês-base.
+      - name: vl_subvencao_federal_real
+        description: Subvenção em R$ do mês-base.
+      - name: vl_indenizacao_real
+        description: Indenização em R$ do mês-base (deflacionada pelo mês da proposta).
+      - name: status_sinistro
+        description: sem_aviso | avisado_sem_indenizacao | indenizado.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [sem_aviso, avisado_sem_indenizacao, indenizado]}
+      - name: evento_preponderante
+        description: Evento causador do sinistro (SECA, GEADA, GRANIZO...).
+      - name: flag_sinistro_indenizado
+        description: Indenização > 0 (definição de sinistro para a frequência).
+      - name: flag_apto_alvo
+        description: Entra no alvo (geocódigo válido, IS > 0, indenização <= IS).
+        data_tests: [not_null]
+      - name: flag_geocodigo_invalido
+        description: Geocódigo inválido na fonte.
+      - name: flag_indenizacao_maior_que_is
+        description: Indenização maior que a IS (inconsistência da fonte).
+      - name: flag_nivel_cobertura_invalido
+        description: Nível de cobertura fora de (0, 1] na fonte.
+      - name: segurado_hash
+        description: Pseudônimo do segurado (SHA-256 com sal do documento mascarado).
+
+  - name: fct_credito_custeio
+    description: >
+      Fato crédito de custeio (MDCR/SICOR). Grão = município × cultura × mês de emissão.
+      Agrega programa, fonte de recurso, modalidade e tipo de seguro.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, cultura, dt_mes_emissao]}
+    columns:
+      - name: cd_municipio_ibge
+        description: FK dim_municipio.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_municipio'), field: cd_municipio_ibge}
+      - name: cultura
+        description: soja | milho | trigo.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [soja, milho, trigo]}
+      - name: ciclo
+        description: FK dim_cultura (milho = milho_sem_ciclo).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_cultura'), field: ciclo}
+      - name: dt_mes_emissao
+        description: Primeiro dia do mês de emissão do crédito.
+        data_tests: [not_null]
+      - name: uf
+        description: UF (prefixo do código IBGE).
+      - name: safra_inicio
+        description: FK dim_safra (regra de ano-safra pelo mês de emissão, seed_calendario_safra).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_safra'), field: safra_inicio}
+      - name: vl_custeio
+        description: Valor contratado, R$ nominais.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0}
+      - name: vl_custeio_real
+        description: Valor contratado em R$ do mês-base do IPCA.
+      - name: area_custeio_ha
+        description: Área financiada (ha).
+      - name: linhas_fonte
+        description: Quantas linhas da MDCR (combinações de programa, fonte, modalidade...) foram somadas.

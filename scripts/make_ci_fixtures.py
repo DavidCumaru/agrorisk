@@ -80,6 +80,68 @@ def main() -> None:
         )
         print(f"{rel}: {n}")
 
+    fase2(con)
+
+
+# Municípios da amostra da Fase 2: dois do PR (todos os 4 ciclos zoneados, inclusive milho 2ª)
+# e um do RS (trigo). Série de clima inteira: SPI e climatologia precisam de 1991-2020.
+MUNICIPIOS_FASE2 = ("4104808", "4127700", "4306106")  # Cascavel, Toledo, Cruz Alta
+
+
+def fase2(con: duckdb.DuckDBPyConnection) -> None:
+    lista = ", ".join(f"'{m}'" for m in MUNICIPIOS_FASE2)
+    for part in sorted((SRC / "clima" / "power_diario").glob("uf=*/cd_municipio=*")):
+        if part.name.split("=")[1] in MUNICIPIOS_FASE2:
+            rel = part.relative_to(SRC)
+            src = (part / "part.parquet").as_posix()
+            n = copy_sample(con, f"SELECT * FROM '{src}'", DST / rel / "part.parquet")
+            print(f"{rel}: {n}")
+    for uf_dir in sorted((SRC / "ibge" / "malha_municipios").glob("uf=*")):
+        src = (uf_dir / "part.parquet").as_posix()
+        rel = uf_dir.relative_to(SRC)
+        n = copy_sample(
+            con,
+            f"SELECT * FROM '{src}' WHERE codarea IN ({lista})",
+            DST / rel / "part.parquet",
+        )
+        print(f"{rel}: {n}")
+    n = copy_sample(
+        con,
+        f"SELECT * FROM '{(SRC / 'enso' / 'oni' / 'part.parquet').as_posix()}'",
+        DST / "enso" / "oni" / "part.parquet",
+    )
+    print(f"enso/oni: {n}")
+    for safra_dir in sorted((SRC / "zarc" / "tabua_risco").glob("safra=*")):
+        src = (safra_dir / "part.parquet").as_posix()
+        rel = safra_dir.relative_to(SRC)
+        n = copy_sample(
+            con,
+            f"SELECT * FROM '{src}' WHERE geocodigo IN ({lista})",
+            DST / rel / "part.parquet",
+        )
+        print(f"{rel}: {n}")
+    fase3(con, lista)
+
+
+def fase3(con: duckdb.DuckDBPyConnection, lista: str) -> None:
+    """PAM só dos municípios da amostra; bioma do escopo inteiro (a dim_municipio exige)."""
+    for part in sorted((SRC / "pam").glob("tabela=*/produto=*/uf=*")):
+        src = (part / "part.parquet").as_posix()
+        rel = part.relative_to(SRC)
+        n = copy_sample(
+            con,
+            f"SELECT * FROM '{src}' WHERE cd_municipio IN ({lista})",
+            DST / rel / "part.parquet",
+        )
+        print(f"{rel}: {n}")
+    src = (SRC / "ibge" / "bioma" / "part.parquet").as_posix()
+    n = copy_sample(
+        con,
+        f"SELECT * FROM '{src}' WHERE \"Sigla da UF\" IN ('PR', 'SC', 'RS')",
+        DST / "ibge" / "bioma" / "part.parquet",
+    )
+    print(f"ibge/bioma: {n}")
+
 
 if __name__ == "__main__":
     main()

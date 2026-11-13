@@ -90,3 +90,56 @@ ou teste em `tests/`). Atualize este arquivo quando uma fonte mudar.
 
 - `https://servicodados.ibge.gov.br/api/v1/localidades/estados/{41|42|43}/municipios`
 - 399 (PR) + 295 (SC) + 497 (RS) = 1.191 municípios, todos com micro e mesorregião.
+
+## NASA POWER (clima diário) — Fase 2
+
+- `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX,T2M_MIN,T2M,PRECTOTCORR,ALLSKY_SFC_SW_DWN,RH2M&community=AG&latitude=..&longitude=..&start=AAAAMMDD&end=AAAAMMDD&format=CSV&time-standard=LST`
+- Sem cadastro. CSV com bloco de cabeçalho (`-BEGIN HEADER-` / `-END HEADER-`) e depois `YEAR,DOY,...`.
+  Ausente = `-999` (nenhum de 1991 a 10/2026 no teste).
+- Resolução nativa: MERRA-2 0,5° × 0,625° (temperatura, chuva, umidade); radiação do CERES.
+  **Os 1.191 municípios caem em 182 células: só 182 séries distintas.**
+- 35 anos × 6 parâmetros em ~2 s por ponto. Carga completa com 4 requisições em paralelo: ~15 min, 215 MB.
+- Limitações medidas: geada (Tmin ≤ 2 °C) aparece em só ~3% das células de milho 2ª safra;
+  2023/24 sai como a safra mais seca do PR sem perda equivalente no PSR (ver ADR 0007).
+
+## ONI (NOAA CPC) — ENSO
+
+- `https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt`, colunas `SEAS YR TOTAL ANOM`,
+  921 estações de DJF/1950 a ASO/2026 (+2,46: El Niño forte em curso).
+- A estação é datada pelo mês central (DJF de 1951 = jan/1951). As fases seguem a regra
+  operacional da NOAA: |ONI| ≥ 0,5 por 5 estações seguidas.
+
+## ZARC — Tábua de Risco (MAPA)
+
+- CKAN `tabua-de-risco-zoneamento-agricola-de-risco-climatico`: um CSV por safra (2016/17 a 2026/27)
+  e dicionário em PDF. UTF-8 com BOM, `;`, ~150 MB e ~1 milhão de linhas por safra.
+- `dec1..dec36` = risco de plantar no decêndio (20/30/40%); 0 = não indicado.
+- **Nomes de cultura mudam entre safras:** "Milho" (2021/22) virou "Milho 1ª Safra" e
+  "Trigo Sequeiro" virou "Trigo" (2025/26). O de-para aceita os dois, e um teste falha se um
+  ciclo ficar sem zoneamento.
+- **A coluna `Cod_NM` (nível de manejo NM1–NM4) passou a vir preenchida em 2025/26** e faz
+  parte do grão.
+- Milho 2ª safra só é zoneado no PR (399 municípios). Trigo não é zoneado em 137 municípios.
+
+## IBGE — malha municipal
+
+- `https://servicodados.ibge.gov.br/api/v3/malhas/estados/{41|42|43}?formato=application/vnd.geo%2Bjson&intrarregiao=municipio&qualidade=intermediaria`
+- GeoJSON com `properties.codarea`. 5 dos 1.191 municípios têm o centroide fora do polígono
+  (côncavos) e usam um ponto interno.
+
+## PAM — Produção Agrícola Municipal (IBGE/SIDRA) — Fase 3
+
+- API de agregados v3: `https://servicodados.ibge.gov.br/api/v3/agregados/{tabela}/periodos/{anos}/variaveis/109|216|214|112?localidades=N6[N3[{uf}]]&classificacao=81[{produto}]`
+  (os caracteres `|` e `[` precisam ir codificados na URL).
+- Tabela 1612 (1974–2025): soja 2713, trigo 2716, milho total 2711. Tabela 839 (2003–2025):
+  milho 1ª safra 114253, 2ª safra 114254.
+- Valores como texto. Símbolos: `-` = zero absoluto (161 mil ocorrências; área e produção 0,
+  rendimento NULL) e `...` = não disponível (9,6 mil; município criado depois de 1995).
+- **Defasagem de publicação:** a PAM do ano y sai por volta de setembro de y+1. As features
+  usam só o que estava publicado no plantio.
+
+## Bioma predominante (IBGE, 2024)
+
+- `https://geoftp.ibge.gov.br/informacoes_ambientais/estudos_ambientais/biomas/documentos/Bioma_Predominante_por_Municipio_2024.csv`
+- UTF-8 com BOM, `;`, 5.579 municípios, bioma de maior área (mapa 1:250.000 de 2019).
+- No escopo: Mata Atlântica 1.030, Pampa 160 e **1 Cerrado (Jaguariaíva, PR, enclave nos Campos Gerais)**.

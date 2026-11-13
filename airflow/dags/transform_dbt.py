@@ -1,4 +1,4 @@
-"""Transformação dbt (Silver; depois Gold), disparada quando qualquer fonte Bronze é atualizada.
+"""Transformação dbt (Silver e Gold), disparada quando qualquer fonte Bronze é atualizada.
 
 Agendamento por Assets do Airflow 3: não há horário fixo; a DAG roda depois que bronze_psr,
 bronze_mdcr ou bronze_referencias publicam dados novos. Ordem:
@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 from datetime import datetime
+from functools import reduce
+from operator import or_
 
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import Asset, dag
@@ -26,12 +28,12 @@ ASSETS_BRONZE = [Asset(name=name, uri=uri) for name, uri in ASSETS.items()]
 
 @dag(
     dag_id="transform_dbt",
-    schedule=(ASSETS_BRONZE[0] | ASSETS_BRONZE[1] | ASSETS_BRONZE[2] | ASSETS_BRONZE[3]),
+    schedule=reduce(or_, ASSETS_BRONZE),  # qualquer fonte Bronze atualizada dispara
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
     default_args={**DEFAULT_ARGS, "retries": 0},  # teste que falha não é transitório
-    tags=["agrorisk", "dbt", "silver"],
+    tags=["agrorisk", "dbt", "silver", "gold"],
 )
 def transform_dbt() -> None:
     freshness = BashOperator(

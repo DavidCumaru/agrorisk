@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import pytest
 
+from ingestion import config
 from ingestion.http import get_text, make_client
-from ingestion.sources import mdcr, psr
+from ingestion.sources import mdcr, oni, power, psr, zarc
 
 pytestmark = pytest.mark.network
 
@@ -26,3 +27,22 @@ def test_mdcr_metadata_still_has_custeio_municipio_columns() -> None:
     assert 'EntitySet Name="CusteioMunicipioProduto"' in xml
     for col in mdcr.CUSTEIO_MUNICIPIO_COLUMNS:
         assert f'Property Name="{col}"' in xml
+
+
+def test_power_point_still_returns_expected_parameters() -> None:
+    with make_client(timeout_s=120) as client:
+        df = power.fetch(client, -24.96, -53.46, "20240101", "20240107")
+    assert len(df) == 7
+    assert set(power.PARAMETERS) <= set(df.columns)
+
+
+def test_oni_header_and_recent_seasons() -> None:
+    with make_client(timeout_s=60) as client:
+        df = oni.fetch(client)
+    assert int(df["YR"].max()) >= 2025
+
+
+def test_zarc_reference_safra_exists() -> None:
+    with make_client(timeout_s=60) as client:
+        res = zarc.resource_for_safra(zarc.list_resources(client), config.ZARC_SAFRA_REFERENCIA)
+    assert res.url.endswith(".csv")

@@ -11,9 +11,11 @@ USER airflow
 
 # 1) dbt num venv separado: dbt e Airflow têm árvores de dependência grandes e que mudam em
 #    ritmos diferentes. Isolar evita que um upgrade de um quebre o outro.
+#    pandas e scipy: usados pelo modelo Python do dbt que calcula o SPI.
 RUN python -m venv /opt/airflow/dbt-venv \
  && /opt/airflow/dbt-venv/bin/pip install --no-cache-dir \
-      "dbt-core>=1.12,<1.13" "dbt-duckdb>=1.11,<1.12" "duckdb>=1.5.5,<1.6"
+      "dbt-core>=1.12,<1.13" "dbt-duckdb>=1.11,<1.12" "duckdb>=1.5.5,<1.6" \
+      "pandas>=2.2" "scipy>=1.13"
 
 # 2) Dependências da ingestão no ambiente do Airflow, respeitando os constraints oficiais
 #    (prática recomendada pela Apache para não "desalinhar" o Airflow).

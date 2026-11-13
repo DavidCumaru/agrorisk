@@ -1,9 +1,9 @@
-{{ config(tags=['reconciliacao_fonte']) }}
+{{ config(tags=['base_completa']) }}
 {#
     Completude da ingestão da MDCR: a soma municipal por UF × ano × mês × produto tem que
     bater com o recurso agregado por UF da própria API (CusteioRegiaoUFProduto).
     Pega partição truncada ou perdida em silêncio. Tolerância: var('tolerancia_reconciliacao_mdcr').
-    Tag reconciliacao_fonte: precisa da base completa (excluída no CI, que roda sobre amostra).
+    Tag base_completa: precisa da base completa (excluída no CI, que roda sobre amostra).
 #}
 {% set tolerancia = var('tolerancia_reconciliacao_mdcr', 0.005) %}
 

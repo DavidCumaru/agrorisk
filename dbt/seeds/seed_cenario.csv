@@ -1,0 +1,5 @@
+cenario,nome,ordem,fase_enso_filtro,quantil,descricao
+base,Base (climatologia),1,,,Clima de todas as safras 1991-2020 reamostrado: o risco médio esperado
+la_nina,La Niña,2,la_nina,,Clima reamostrado só das safras de La Niña (fase ENSO da primavera)
+el_nino,El Niño,3,el_nino,,Clima reamostrado só das safras de El Niño (fase ENSO da primavera)
+estresse_p95,Estresse severo (P95),4,,0.95,Percentil 95 da perda simulada de cada município: o ano ruim de 1 em 20
