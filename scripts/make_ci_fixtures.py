@@ -26,8 +26,9 @@ def copy_sample(con: duckdb.DuckDBPyConnection, select_sql: str, dest: Path) -> 
 
 
 def main() -> None:
-    if DST.exists():
-        shutil.rmtree(DST)
+    for pasta in (DST, ROOT / "tests" / "fixtures" / "ml"):
+        if pasta.exists():
+            shutil.rmtree(pasta)
     con = duckdb.connect()
     con.execute("SELECT setseed(0.42)")
 
@@ -121,6 +122,7 @@ def fase2(con: duckdb.DuckDBPyConnection) -> None:
         )
         print(f"{rel}: {n}")
     fase3(con, lista)
+    fase5(con, lista)
 
 
 def fase3(con: duckdb.DuckDBPyConnection, lista: str) -> None:
@@ -141,6 +143,28 @@ def fase3(con: duckdb.DuckDBPyConnection, lista: str) -> None:
         DST / "ibge" / "bioma" / "part.parquet",
     )
     print(f"ibge/bioma: {n}")
+
+
+def fase5(con: duckdb.DuckDBPyConnection, lista: str) -> None:
+    """Crédito da safra de referência (anos de emissão 2025 e 2026) e a simulação de cenários
+    dos municípios da amostra: o CI exercita a cadeia exposição -> cenários."""
+    for part in sorted((SRC / "mdcr" / "custeio_municipio_produto").glob("uf=*/ano=*")):
+        if part.name not in ("ano=2025", "ano=2026"):
+            continue
+        src = (part / "part.parquet").as_posix()
+        rel = part.relative_to(SRC)
+        n = copy_sample(
+            con, f"SELECT * FROM '{src}' WHERE codIbge IN ({lista})", DST / rel / "part.parquet"
+        )
+        print(f"{rel}: {n}")
+    sim = ROOT / "data" / "ml" / "score_simulacao"
+    for part in sorted(sim.glob("safra_ref=*")):
+        src = (part / "part.parquet").as_posix()
+        destino = (
+            ROOT / "tests" / "fixtures" / "ml" / "score_simulacao" / part.name / "part.parquet"
+        )
+        n = copy_sample(con, f"SELECT * FROM '{src}' WHERE cd_municipio_ibge IN ({lista})", destino)
+        print(f"ml/score_simulacao/{part.name}: {n}")
 
 
 if __name__ == "__main__":

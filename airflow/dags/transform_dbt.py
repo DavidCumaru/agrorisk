@@ -17,13 +17,14 @@ from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import Asset, dag
 
 from ingestion.alerting import DEFAULT_ARGS
-from ingestion.config import ASSETS
+from ingestion.config import ASSETS, ASSETS_GOLD
 
 DBT = os.getenv("DBT_BIN", "dbt")
 DBT_DIR = os.getenv("DBT_PROJECT_DIR", "/opt/agrorisk/dbt")
 CD = f"cd {DBT_DIR} && "
 
 ASSETS_BRONZE = [Asset(name=name, uri=uri) for name, uri in ASSETS.items()]
+ASSET_FEATURES = Asset(name="gold_features", uri=ASSETS_GOLD["gold_features"])
 
 
 @dag(
@@ -43,7 +44,9 @@ def transform_dbt() -> None:
     )
     seed = BashOperator(task_id="dbt_seed", bash_command=CD + f"{DBT} seed")
     build = BashOperator(
-        task_id="dbt_build", bash_command=CD + f"{DBT} build --exclude resource_type:seed"
+        task_id="dbt_build",
+        bash_command=CD + f"{DBT} build --exclude resource_type:seed",
+        outlets=[ASSET_FEATURES],  # dispara o scoring de cenários
     )
 
     freshness >> seed >> build

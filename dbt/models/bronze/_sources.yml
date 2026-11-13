@@ -108,3 +108,13 @@ sources:
           loaded_at_field: "cast(_extracted_at as timestamp)"
           freshness:
             warn_after: {count: 400, period: day}
+
+  # ------------------------------------------------------------------ saídas de ML
+  - name: ml
+    description: Saídas dos modelos (Parquet escrito por ml/score.py). O dbt só lê.
+    tables:
+      - name: score_simulacao
+        description: Taxa de perda simulada por município × ciclo × ano de clima reamostrado, para a safra de referência.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_DATA_DIR', '../data') }}/ml/score_simulacao/*/part.parquet', hive_partitioning = true, hive_types_autocast = false)"

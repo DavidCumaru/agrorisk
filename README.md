@@ -14,8 +14,16 @@ a safra.
 **Escopo do MVP:** PR, SC e RS · soja, milho e trigo · seguro desde 2006/07, crédito desde 2013 ·
 unidade de análise: município (IBGE) × cultura × ano-safra.
 
-> 🚧 **Status: Fase 3 (Gold: star schema, marts, lineage) concluída; próxima: Fase 4 (modelagem).**
-> O resultado principal e o mapa entram aqui quando existirem; nada é antecipado.
+> 🚧 **Status: Fase 5 (crédito e cenários) concluída; próxima: Fase 6 (API, dashboard e
+> monitoramento).**
+
+**Resultado principal (safra 2025/26, R$ 27,0 bi de custeio no PR, SC e RS):** a perda
+climática esperada é de R$ 643 mi (2,4% da exposição) num ano climatologicamente normal,
+R$ 1,06 bi (3,9%) em La Niña e R$ 1,43 bi (5,3%) no ano ruim de 1 em 20. Os 10% de
+municípios mais expostos concentram 42% da perda esperada, e a diversificação geográfica
+reduz o P95 em só 16%: o risco é sistêmico. Esses valores **subestimam** os extremos (o
+modelo previu 64% da perda da seca de 2021/22). Método: [`docs/adr/0011`](docs/adr/0011-cenarios-por-reamostragem-do-clima.md);
+análise: [`03_cenarios_credito`](notebooks/03_cenarios_credito.ipynb).
 
 ---
 
@@ -41,7 +49,8 @@ Fontes públicas ──► Bronze (Parquet + metadados) ──► Silver (dbt) �
 **Camada Gold (star schema):** fatos `fct_apolice_psr`, `fct_credito_custeio`,
 `fct_clima_municipio_safra`; dimensões `dim_municipio`, `dim_cultura`, `dim_safra`,
 `dim_cenario`; marts `mart_features_risco` (ML) e `mart_exposicao_risco` (BI, com contrato
-de tipos).
+de tipos). **Score:** `fct_score_simulacao` (cada ano climático simulado), `fct_score_risco`
+(município × cultura × cenário) e os marts `mart_risco_agregado` e `mart_risco_cenarios`.
 
 - Lineage: [`docs/lineage.md`](docs/lineage.md) (diagrama gerado do dbt). A versão navegável é
   o artefato `dbt-docs` de cada execução do CI, ou `cd dbt && uv run dbt docs serve`.
@@ -80,7 +89,8 @@ uv run dbt docs generate --profiles-dir . && cd .. && uv run python scripts/gera
 ```
 
 EDA: [`01_eda_psr_mdcr`](notebooks/01_eda_psr_mdcr.ipynb) (perda e exposição) e
-[`02_clima_safra`](notebooks/02_clima_safra.ipynb) (clima × perda).
+[`02_clima_safra`](notebooks/02_clima_safra.ipynb) (clima × perda). Cenários sobre a
+carteira: [`03_cenarios_credito`](notebooks/03_cenarios_credito.ipynb).
 
 Inspecionar as fontes antes de modelar:
 
@@ -88,6 +98,20 @@ Inspecionar as fontes antes de modelar:
 uv run python -m ingestion.inspect_samples psr                   # baixa ~500 MB do MAPA
 uv run python -m ingestion.inspect_samples psr --reuse           # reusa o que já baixou
 uv run python -m ingestion.inspect_samples mdcr --cd-estado 19 --ano 2023   # PR, 2023
+```
+
+Modelagem (MLflow local em `mlflow.db`; UI: `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`):
+
+```bash
+uv run python -m ml.avaliar   # validação temporal e espacial -> docs/ml/comparacao_modelos.md
+uv run python -m ml.final     # treina os campeões, registra no MLflow (alias champion), SHAP
+```
+
+Cenários sobre a carteira (o scoring lê o bundle exportado do `champion` em `data/ml/modelos/`):
+
+```bash
+uv run python -m ml.score --safra-referencia 2025     # 1.191 mun. × 4 ciclos × 34 anos climáticos
+cd dbt && uv run dbt build --profiles-dir . --select tag:score assert_score_reconcilia_credito   --vars '{safra_referencia: 2025, fracao_mitigada_seguro: 0.0}'
 ```
 
 Airflow:
@@ -99,7 +123,8 @@ docker compose exec airflow-scheduler airflow dags test agrorisk_smoke
 # DAGs: bronze_psr (semanal), bronze_mdcr (mensal; backfill: conf {"anos": [2013, ...]}),
 #       bronze_clima (POWER), bronze_zarc, bronze_estrutura (PAM, bioma),
 #       bronze_referencias (IPCA, ONI, IBGE),
-#       transform_dbt (disparada por qualquer Asset do Bronze)
+#       transform_dbt (disparada por qualquer Asset do Bronze),
+#       score_risco (disparada pela Gold; outra safra: conf {"safra_referencia": 2026})
 docker compose down
 ```
 
@@ -108,6 +133,8 @@ docker compose down
 - O PSR cobre apenas apólices **subvencionadas** (viés de seleção).
 - O crédito (MDCR) é **agregado** por município × produto × mês; não é inadimplência por contrato.
 - A taxa de perda do seguro é um **proxy de choque de renda** do produtor, não uma PD.
+- Safras recentes têm sinistros ainda não pagos: só entram no treino células com colheita
+  encerrada há 12 meses ou mais do corte do PSR.
 - O clima vem de uma grade de ~55 km: os 1.191 municípios têm 182 séries distintas, e a
   geada local quase não aparece (ver `docs/adr/0007`).
 - O PSR não identifica cancelamentos; as contagens anuais ficam ~4% abaixo dos números divulgados pelo MAPA (ver `docs/fontes.md`).

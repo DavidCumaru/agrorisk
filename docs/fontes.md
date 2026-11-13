@@ -48,6 +48,13 @@ ou teste em `tests/`). Atualize este arquivo quando uma fonte mudar.
 12. **`NivelDeCobertura` fora de (0, 1]** em cerca de 4 mil apólices do escopo (0, 900, 200,
     1,43...), sem padrão que permita corrigir. Na Silver vira NULL com flag.
 13. **`PE_TAXA` > 1** em 149 apólices (59 no escopo): prêmio maior que a IS. Teste com severidade `warn`.
+15. **Maturidade dos sinistros (IBNR).** O arquivo foi gerado em 03/09/2025, e as safras
+    recentes ainda não tinham as indenizações pagas: milho 2ª 2024 e trigo 2025 com 0% de
+    apólices indenizadas, e soja 2024/25 com 1,1% de taxa numa safra de seca no RS. O mart
+    marca `flag_alvo_maduro` (colheita encerrada há 12+ meses do corte); só essas células
+    entram no treino.
+16. **"Avisado sem indenização" só aparece a partir da safra 2021** (antes, 0%): mudança de
+    registro na fonte. O alvo não é afetado, porque a frequência usa indenização > 0.
 14. **O dicionário (2022)** descreve uma divisão de arquivos (2006–2016 / 2017–2021) que não
     bate com a atual e não informa unidades (área, produtividade).
 

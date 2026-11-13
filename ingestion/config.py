@@ -52,6 +52,11 @@ ASSETS = {
     "bronze_zarc": "file:///opt/agrorisk/data/bronze/zarc",
     "bronze_pam": "file:///opt/agrorisk/data/bronze/pam",
 }
+# Assets da Gold: transform_dbt publica; o scoring consome e publica o resultado.
+ASSETS_GOLD = {
+    "gold_features": "file:///opt/agrorisk/data/warehouse/gold/mart_features_risco",
+    "gold_score": "file:///opt/agrorisk/data/warehouse/gold/fct_score_risco",
+}
 
 # dados.agricultura.gov.br tem um WAF que responde com página HTML ao User-Agent padrão
 # de clientes HTTP; um UA genérico de navegador resolve. Não identificar o usuário aqui.

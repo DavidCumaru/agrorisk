@@ -1,3 +1,4 @@
-# A imagem só precisa de docker/airflow/requirements-ingestion.txt; o código entra por volume.
+# A imagem só precisa dos requirements em docker/airflow/; o código entra por volume.
 *
 !docker/airflow/requirements-ingestion.txt
+!docker/airflow/requirements-ml.txt

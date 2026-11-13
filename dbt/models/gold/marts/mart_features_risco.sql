@@ -2,7 +2,9 @@
     Base de modelagem (Fase 4). Grão: município × ciclo × safra, de 2006/07 (início do PSR)
     até a última safra com clima completo, para todos os 1.191 municípios e os 4 ciclos.
 
-    - tem_alvo = true: a célula tem apólices aptas e entra no treino/validação.
+    - tem_alvo = true: a célula tem apólices aptas.
+    - flag_alvo_maduro = true: além disso, a colheita terminou há 12+ meses do corte do PSR
+      (sinistros apurados). SÓ ESTAS entram no treino e na validação.
     - tem_alvo = false: sem seguro naquela safra. Fica na tabela para o scoring da Fase 5
       (o modelo precisa de features onde não há seguro, que é justamente onde está o crédito).
 
@@ -50,6 +52,11 @@ historico as (
     select * from {{ ref('int_psr__historico_safra') }}
 ),
 
+corte_psr as (
+    -- data de corte da base do PSR: a última apólice emitida no arquivo mais recente
+    select max(dt_apolice) as dt_corte from {{ ref('fct_apolice_psr') }}
+),
+
 pam as (
     select * from {{ ref('int_pam__estrutura_safra') }}
 ),
@@ -70,6 +77,12 @@ final as (
 
         -- [alvo]
         a.apolices is not null                                          as tem_alvo,
+        -- maturidade dos sinistros (IBNR): só conta como alvo se a colheita terminou ao menos
+        -- 12 meses antes do corte da base; antes disso, indenizações podem não ter sido pagas
+        c.dt_fim_ciclo,
+        cp.dt_corte                                                     as dt_corte_psr,
+        a.apolices is not null
+            and c.dt_fim_ciclo + interval 365 day <= cp.dt_corte        as flag_alvo_maduro,
         coalesce(a.apolices, 0)                                         as apolices,
         a.is_total,
         a.is_total_real,
@@ -132,6 +145,7 @@ final as (
     left join alvo as a using (cd_municipio_ibge, ciclo, safra_inicio)
     left join historico as h using (cd_municipio_ibge, ciclo, safra_inicio)
     left join pam as p using (cd_municipio_ibge, ciclo, safra_inicio)
+    cross join corte_psr as cp
 )
 
 select * from final

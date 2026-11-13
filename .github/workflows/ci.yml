@@ -38,6 +38,7 @@ jobs:
           DBT_TARGET: ci
           DBT_PROFILES_DIR: .
           AGRORISK_BRONZE_DIR: ../tests/fixtures/bronze
+          AGRORISK_DATA_DIR: ../tests/fixtures
           AGRORISK_CI_DUCKDB_PATH: ci.duckdb
         # base_completa: testes de cobertura total (todos os municípios, reconciliação com a
         # API); não fazem sentido na amostra
@@ -51,6 +52,7 @@ jobs:
           DBT_TARGET: ci
           DBT_PROFILES_DIR: .
           AGRORISK_BRONZE_DIR: ../tests/fixtures/bronze
+          AGRORISK_DATA_DIR: ../tests/fixtures
           AGRORISK_CI_DUCKDB_PATH: ci.duckdb
         run: |
           uv run dbt docs generate --static

@@ -12,8 +12,14 @@
 | [`fct_apolice_psr`](#fct_apolice_psr) | fato | 33 |
 | [`fct_clima_municipio_safra`](#fct_clima_municipio_safra) | fato | 38 |
 | [`fct_credito_custeio`](#fct_credito_custeio) | fato | 10 |
+| [`fct_score_risco`](#fct_score_risco) | fato | 13 |
+| [`fct_score_simulacao`](#fct_score_simulacao) | fato | 18 |
+| [`int_score__cenario_anos`](#int_score__cenario_anos) | mart | 3 |
+| [`int_score__exposicao_ciclo`](#int_score__exposicao_ciclo) | mart | 9 |
 | [`mart_exposicao_risco`](#mart_exposicao_risco) | mart | 24 |
-| [`mart_features_risco`](#mart_features_risco) | mart | 61 |
+| [`mart_features_risco`](#mart_features_risco) | mart | 64 |
+| [`mart_risco_agregado`](#mart_risco_agregado) | mart | 15 |
+| [`mart_risco_cenarios`](#mart_risco_cenarios) | mart | 22 |
 
 ## dim_cenario
 
@@ -21,7 +27,7 @@ Cenários climáticos da Fase 5. Chave = cenario.
 
 | Coluna | Tipo | Descrição | Testes |
 |---|---|---|---|
-| `cenario` | VARCHAR | base \| la_nina \| el_nino \| estresse_p95. Chave primária. | not_null, unique |
+| `cenario` | VARCHAR | base \| la_nina \| el_nino \| estresse_p95. Chave primária. | not_null, relationships, unique |
 | `nm_cenario` | VARCHAR | Nome para relatórios. | — |
 | `ordem` | INTEGER | Ordem de exibição. | — |
 | `fase_enso_filtro` | VARCHAR | Fase ENSO das safras reamostradas (vazio = todas as safras da normal). | — |
@@ -190,6 +196,77 @@ Fato crédito de custeio (MDCR/SICOR). Grão = município × cultura × mês de 
 | `area_custeio_ha` | DOUBLE | Área financiada (ha). | — |
 | `linhas_fonte` | BIGINT | Quantas linhas da MDCR (combinações de programa, fonte, modalidade...) foram somadas. | — |
 
+## fct_score_risco
+
+Saída do modelo por cenário (brief). Grão = município × cultura × safra de referência × cenário. Base/La Niña/El Niño: perda esperada = média da perda anual nos anos do cenário. Estresse P95: perda esperada = P95 da perda anual em todos os anos simulados.
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `cd_municipio_ibge` | VARCHAR | Município (FK dim_municipio). | relationships |
+| `uf` | VARCHAR | UF. | — |
+| `cultura` | VARCHAR | soja \| milho \| trigo. | — |
+| `safra_referencia` | INTEGER | Safra de referência (FK dim_safra). | relationships |
+| `cenario` | VARCHAR | base \| la_nina \| el_nino \| estresse_p95 (FK dim_cenario). | not_null, relationships |
+| `anos_clima` | BIGINT | Quantos anos de clima compõem o cenário. | — |
+| `exposicao_real` | DOUBLE | Crédito de custeio da cultura na safra de referência (R$ do mês-base). | — |
+| `perda_esperada_bruta` | DOUBLE | Perda climática esperada no cenário, sem mitigação por seguro (R$). | not_null, valor_entre |
+| `perda_esperada_liquida` | DOUBLE | Perda esperada × (1 − fração mitigada por seguro). | — |
+| `perda_p95_bruta` | DOUBLE | P95 da perda anual dentro dos anos do cenário. | — |
+| `perda_esperada_p90_modelo` | DOUBLE | Média da perda calculada com o P90 calibrado da taxa (inclui incerteza do modelo). | — |
+| `taxa_perda_esperada` | DOUBLE | Perda esperada / exposição; sem crédito, média simples dos ciclos (para mapas). | valor_entre |
+| `fracao_mitigada_seguro` | DECIMAL(2,1) | Valor da var fracao_mitigada_seguro usado. | — |
+
+## fct_score_simulacao
+
+Perda simulada por município × ciclo × ano de clima reamostrado (safra de referência). Taxa prevista pelo modelo campeão com clima; perda = exposição × taxa.
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `cd_municipio_ibge` | VARCHAR | Município. | relationships |
+| `ciclo` | VARCHAR | Ciclo da cultura. | — |
+| `cultura` | VARCHAR | Cultura. | — |
+| `safra_referencia` | INTEGER | Safra cuja exposição e features pré-plantio são usadas. | — |
+| `safra_clima` | INTEGER | Safra histórica cujo clima é reamostrado. | — |
+| `fase_enso_clima` | VARCHAR | Fase ENSO da primavera da safra de clima. | — |
+| `taxa_perda_prevista` | DOUBLE | Taxa de perda prevista com o clima de safra_clima. | not_null, valor_entre |
+| `taxa_perda_p90` | DOUBLE | P90 calibrado (conformal) da taxa, limitado a 100%. | valor_entre |
+| `modelo` | VARCHAR | Modelo e versão do registro (nome@vN). | — |
+| `modelo_p90` | VARCHAR | Modelo P90 e versão. | — |
+| `dt_score` | TIMESTAMP | Momento do scoring. | — |
+| `uf` | VARCHAR | UF. | — |
+| `exposicao_real` | DOUBLE | Exposição do ciclo (0 = sem crédito). | — |
+| `origem_alocacao` | VARCHAR | Origem da alocação da exposição. | — |
+| `perda_bruta` | DOUBLE | Exposição × taxa prevista. | valor_entre |
+| `perda_liquida` | DOUBLE | Perda bruta × (1 − fração mitigada por seguro). | — |
+| `perda_p90` | DOUBLE | Exposição × P90 calibrado da taxa. | — |
+| `fracao_mitigada_seguro` | DECIMAL(2,1) | Valor da var fracao_mitigada_seguro usado. | — |
+
+## int_score__cenario_anos
+
+Anos de clima de cada cenário (base = 1991-2020; La Niña/El Niño = safras da fase; estresse = todas).
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `cenario` | VARCHAR | FK dim_cenario. | relationships |
+| `safra_clima` | INTEGER | Safra cujo clima é reamostrado. | — |
+| `fase_enso_clima` | VARCHAR | Fase ENSO da primavera dessa safra. | — |
+
+## int_score__exposicao_ciclo
+
+Exposição de crédito de custeio da safra de referência por município × ciclo. O milho é dividido entre 1ª e 2ª safra pela área plantada de cada ciclo na PAM.
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `cd_municipio_ibge` | VARCHAR | Município (FK dim_municipio). | — |
+| `uf` | VARCHAR | UF. | — |
+| `cultura` | VARCHAR | soja \| milho \| trigo. | — |
+| `ciclo` | VARCHAR | Ciclo que recebe a exposição. | — |
+| `safra_referencia` | INTEGER | Safra de referência (var safra_referencia). | — |
+| `participacao_ciclo` | DOUBLE | Fração do crédito da cultura atribuída ao ciclo (1 para soja e trigo). | valor_entre |
+| `origem_alocacao` | VARCHAR | cultura_sem_ciclo \| pam_municipio \| pam_uf \| sem_milho_na_pam. | — |
+| `custeio_real` | DOUBLE | Crédito da cultura no município, R$ do mês-base. | — |
+| `exposicao_real` | DOUBLE | Crédito atribuído ao ciclo (custeio_real × participacao_ciclo). | — |
+
 ## mart_exposicao_risco
 
 Base de BI (Power BI, Qlik, Streamlit). Grão = município × cultura × safra. Exposição de crédito de custeio (MDCR), seguro subvencionado (PSR) e atributos do município numa tabela larga. Milho no nível cultura (o crédito não separa os ciclos). Valores em R$ do mês-base do IPCA. A perda esperada por cenário entra na Fase 5.
@@ -240,6 +317,9 @@ Base de modelagem da Fase 4. Grão = município × ciclo × safra (2006/07 até 
 | `bioma` | VARCHAR | Bioma predominante (Mata Atlântica \| Pampa \| Cerrado). | — |
 | `celula_clima_id` | BIGINT | Célula da grade de clima (municípios com o mesmo id têm o mesmo clima). | — |
 | `tem_alvo` | BOOLEAN | [alvo] A célula tem apólices aptas do PSR. | — |
+| `dt_fim_ciclo` | DATE | [alvo] Fim da janela de colheita da safra (referência de maturidade). | — |
+| `dt_corte_psr` | DATE | [alvo] Data de corte da base do PSR (última apólice emitida). | — |
+| `flag_alvo_maduro` | BOOLEAN | [alvo] Tem alvo E a colheita terminou ao menos 12 meses antes do corte do PSR. Só estas células entram no treino/validação: em safras recentes os sinistros ainda não foram pagos (ex.: milho 2ª 2024 e trigo 2025 com 0% de indenizadas). | not_null |
 | `apolices` | BIGINT | [alvo] Número de apólices aptas na célula. | — |
 | `is_total` | DOUBLE | [alvo] Soma da importância segurada (R$ nominais). Peso/exposição do modelo Tweedie. | valor_entre |
 | `is_total_real` | DOUBLE | [alvo] IS em R$ do mês-base do IPCA. | — |
@@ -290,3 +370,54 @@ Base de modelagem da Fase 4. Grão = município × ciclo × safra (2006/07 até 
 | `rad_media_ciclo_mj_m2` | DOUBLE | [real] Radiação média diária no ciclo (MJ/m²/dia). | — |
 | `spi1_florescimento` | DOUBLE | [real] SPI de 1 mês no mês central do florescimento. | — |
 | `spi3_fim_enchimento` | DOUBLE | [real] SPI de 3 meses no fim do enchimento. | — |
+
+## mart_risco_agregado
+
+Risco agregado da carteira por cenário × nível (PR, SC, RS, SUL) × cultura (ou todas). O P95 agregado é calculado sobre a soma ano a ano (diversificação), não somando P95.
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `cenario` | VARCHAR | Cenário. | — |
+| `nivel` | VARCHAR | PR \| SC \| RS \| SUL. | accepted_values |
+| `cultura` | VARCHAR | soja \| milho \| trigo \| todas. | — |
+| `anos_clima` | BIGINT | Anos de clima no cenário. | — |
+| `municipios_com_credito` | BIGINT | Municípios com exposição no nível × cultura. | — |
+| `exposicao_real` | DOUBLE | Exposição total (R$ do mês-base). | — |
+| `perda_esperada_bruta` | DOUBLE | Perda esperada agregada (média; no estresse, P95 da perda agregada). | — |
+| `perda_esperada_liquida` | DOUBLE | Perda esperada líquida de seguro. | — |
+| `taxa_perda_esperada` | DOUBLE | Perda esperada / exposição. | — |
+| `perda_p95_diversificada` | DOUBLE | P95 da perda agregada ano a ano. | — |
+| `soma_p95_municipal` | DOUBLE | Soma dos P95 municipais (sem diversificação). | — |
+| `beneficio_diversificacao` | DOUBLE | 1 − P95 diversificado / soma dos P95 municipais. | — |
+| `concentracao_top10` | DOUBLE | Fração da perda esperada nos 10% de municípios com maior perda esperada. | valor_entre |
+| `safra_referencia` | INTEGER | Safra de referência. | — |
+| `fracao_mitigada_seguro` | DECIMAL(2,1) | Fração mitigada por seguro usada. | — |
+
+## mart_risco_cenarios
+
+Base de BI e mapas dos cenários. Grão = município × cultura × cenário, com atributos do município, variação frente ao cenário base e ranking de perda esperada.
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `cd_municipio_ibge` | VARCHAR | Município. | — |
+| `nm_municipio` | VARCHAR | Nome do município. | — |
+| `uf` | VARCHAR | UF. | — |
+| `nm_mesorregiao` | VARCHAR | Mesorregião. | — |
+| `bioma` | VARCHAR | Bioma predominante. | — |
+| `ponto_lat` | DOUBLE | Latitude (mapas). | — |
+| `ponto_lon` | DOUBLE | Longitude (mapas). | — |
+| `cultura` | VARCHAR | Cultura. | — |
+| `safra_referencia` | INTEGER | Safra de referência. | — |
+| `cenario` | VARCHAR | Cenário. | — |
+| `nm_cenario` | VARCHAR | Nome do cenário. | — |
+| `ordem_cenario` | INTEGER | Ordem de exibição. | — |
+| `anos_clima` | BIGINT | Anos de clima no cenário. | — |
+| `exposicao_real` | DOUBLE | Exposição (R$). | — |
+| `taxa_perda_esperada` | DOUBLE | Taxa de perda esperada no cenário. | — |
+| `perda_esperada_bruta` | DOUBLE | Perda esperada bruta (R$). | — |
+| `perda_esperada_liquida` | DOUBLE | Perda esperada líquida de seguro (R$). | — |
+| `perda_p95_bruta` | DOUBLE | P95 da perda dentro do cenário (R$). | — |
+| `perda_esperada_p90_modelo` | DOUBLE | Perda esperada com o P90 calibrado da taxa (R$). | — |
+| `variacao_vs_base` | DOUBLE | Perda esperada do cenário / perda do cenário base − 1. | — |
+| `ranking_perda` | BIGINT | Posição do município (com crédito) no ranking de perda esperada do cenário × cultura. | — |
+| `fracao_mitigada_seguro` | DECIMAL(2,1) | Fração mitigada por seguro usada. | — |

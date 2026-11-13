@@ -41,6 +41,13 @@ models:
         description: Célula da grade de clima (municípios com o mesmo id têm o mesmo clima).
       - name: tem_alvo
         description: "[alvo] A célula tem apólices aptas do PSR."
+      - name: dt_fim_ciclo
+        description: "[alvo] Fim da janela de colheita da safra (referência de maturidade)."
+      - name: dt_corte_psr
+        description: "[alvo] Data de corte da base do PSR (última apólice emitida)."
+      - name: flag_alvo_maduro
+        description: "[alvo] Tem alvo E a colheita terminou ao menos 12 meses antes do corte do PSR. Só estas células entram no treino/validação: em safras recentes os sinistros ainda não foram pagos (ex.: milho 2ª 2024 e trigo 2025 com 0% de indenizadas)."
+        data_tests: [not_null]
       - name: apolices
         description: "[alvo] Número de apólices aptas na célula."
       - name: is_total
