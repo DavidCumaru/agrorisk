@@ -1,0 +1,254 @@
+version: 2
+
+models:
+  - name: int_score__exposicao_ciclo
+    description: >
+      Exposição de crédito de custeio da safra de referência por município × ciclo. O milho é
+      dividido entre 1ª e 2ª safra pela área plantada de cada ciclo na PAM.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo]}
+    columns:
+      - name: cd_municipio_ibge
+        description: Município (FK dim_municipio).
+      - name: uf
+        description: UF.
+      - name: cultura
+        description: soja | milho | trigo.
+      - name: ciclo
+        description: Ciclo que recebe a exposição.
+      - name: safra_referencia
+        description: Safra de referência (var safra_referencia).
+      - name: participacao_ciclo
+        description: Fração do crédito da cultura atribuída ao ciclo (1 para soja e trigo).
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: origem_alocacao
+        description: cultura_sem_ciclo | pam_municipio | pam_uf | sem_milho_na_pam.
+      - name: custeio_real
+        description: Crédito da cultura no município, R$ do mês-base.
+      - name: exposicao_real
+        description: Crédito atribuído ao ciclo (custeio_real × participacao_ciclo).
+
+  - name: int_score__cenario_anos
+    description: Anos de clima de cada cenário (base = 1991-2020; La Niña/El Niño = safras da fase; estresse = todas).
+    columns:
+      - name: cenario
+        description: FK dim_cenario.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_cenario'), field: cenario}
+      - name: safra_clima
+        description: Safra cujo clima é reamostrado.
+      - name: fase_enso_clima
+        description: Fase ENSO da primavera dessa safra.
+
+  - name: fct_score_simulacao
+    description: >
+      Perda simulada por município × ciclo × ano de clima reamostrado (safra de referência).
+      Taxa prevista pelo modelo campeão com clima; perda = exposição × taxa.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo, safra_referencia, safra_clima]}
+    columns:
+      - name: cd_municipio_ibge
+        description: Município.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipio'), field: cd_municipio_ibge}
+      - name: ciclo
+        description: Ciclo da cultura.
+      - name: cultura
+        description: Cultura.
+      - name: safra_referencia
+        description: Safra cuja exposição e features pré-plantio são usadas.
+      - name: safra_clima
+        description: Safra histórica cujo clima é reamostrado.
+      - name: fase_enso_clima
+        description: Fase ENSO da primavera da safra de clima.
+      - name: taxa_perda_prevista
+        description: Taxa de perda prevista com o clima de safra_clima.
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: taxa_perda_p90
+        description: P90 calibrado (conformal) da taxa, limitado a 100%.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: modelo
+        description: Modelo e versão do registro (nome@vN).
+      - name: modelo_p90
+        description: Modelo P90 e versão.
+      - name: dt_score
+        description: Momento do scoring.
+      - name: uf
+        description: UF.
+      - name: exposicao_real
+        description: Exposição do ciclo (0 = sem crédito).
+      - name: origem_alocacao
+        description: Origem da alocação da exposição.
+      - name: perda_bruta
+        description: Exposição × taxa prevista.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0}
+      - name: perda_liquida
+        description: Perda bruta × (1 − fração mitigada por seguro).
+      - name: perda_p90
+        description: Exposição × P90 calibrado da taxa.
+      - name: fracao_mitigada_seguro
+        description: Valor da var fracao_mitigada_seguro usado.
+
+  - name: fct_score_risco
+    description: >
+      Saída do modelo por cenário (brief). Grão = município × cultura × safra de referência ×
+      cenário. Base/La Niña/El Niño: perda esperada = média da perda anual nos anos do
+      cenário. Estresse P95: perda esperada = P95 da perda anual em todos os anos simulados.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, cultura, safra_referencia, cenario]}
+    columns:
+      - name: cd_municipio_ibge
+        description: Município (FK dim_municipio).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipio'), field: cd_municipio_ibge}
+      - name: uf
+        description: UF.
+      - name: cultura
+        description: soja | milho | trigo.
+      - name: safra_referencia
+        description: Safra de referência (FK dim_safra).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_safra'), field: safra_inicio}
+      - name: cenario
+        description: base | la_nina | el_nino | estresse_p95 (FK dim_cenario).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_cenario'), field: cenario}
+      - name: anos_clima
+        description: Quantos anos de clima compõem o cenário.
+      - name: exposicao_real
+        description: Crédito de custeio da cultura na safra de referência (R$ do mês-base).
+      - name: perda_esperada_bruta
+        description: Perda climática esperada no cenário, sem mitigação por seguro (R$).
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: 0}
+      - name: perda_esperada_liquida
+        description: Perda esperada × (1 − fração mitigada por seguro).
+      - name: perda_p95_bruta
+        description: P95 da perda anual dentro dos anos do cenário.
+      - name: perda_esperada_p90_modelo
+        description: Média da perda calculada com o P90 calibrado da taxa (inclui incerteza do modelo).
+      - name: taxa_perda_esperada
+        description: Perda esperada / exposição; sem crédito, média simples dos ciclos (para mapas).
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: fracao_mitigada_seguro
+        description: Valor da var fracao_mitigada_seguro usado.
+
+  - name: mart_risco_agregado
+    description: >
+      Risco agregado da carteira por cenário × nível (PR, SC, RS, SUL) × cultura (ou todas).
+      O P95 agregado é calculado sobre a soma ano a ano (diversificação), não somando P95.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cenario, nivel, cultura]}
+    columns:
+      - name: cenario
+        description: Cenário.
+      - name: nivel
+        description: PR | SC | RS | SUL.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [PR, SC, RS, SUL]}
+      - name: cultura
+        description: soja | milho | trigo | todas.
+      - name: anos_clima
+        description: Anos de clima no cenário.
+      - name: municipios_com_credito
+        description: Municípios com exposição no nível × cultura.
+      - name: exposicao_real
+        description: Exposição total (R$ do mês-base).
+      - name: perda_esperada_bruta
+        description: Perda esperada agregada (média; no estresse, P95 da perda agregada).
+      - name: perda_esperada_liquida
+        description: Perda esperada líquida de seguro.
+      - name: taxa_perda_esperada
+        description: Perda esperada / exposição.
+      - name: perda_p95_diversificada
+        description: P95 da perda agregada ano a ano.
+      - name: soma_p95_municipal
+        description: Soma dos P95 municipais (sem diversificação).
+      - name: beneficio_diversificacao
+        description: 1 − P95 diversificado / soma dos P95 municipais.
+      - name: concentracao_top10
+        description: Fração da perda esperada nos 10% de municípios com maior perda esperada.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: safra_referencia
+        description: Safra de referência.
+      - name: fracao_mitigada_seguro
+        description: Fração mitigada por seguro usada.
+
+  - name: mart_risco_cenarios
+    description: >
+      Base de BI e mapas dos cenários. Grão = município × cultura × cenário, com atributos do
+      município, variação frente ao cenário base e ranking de perda esperada.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, cultura, cenario]}
+    columns:
+      - name: cd_municipio_ibge
+        description: Município.
+      - name: nm_municipio
+        description: Nome do município.
+      - name: uf
+        description: UF.
+      - name: nm_mesorregiao
+        description: Mesorregião.
+      - name: bioma
+        description: Bioma predominante.
+      - name: ponto_lat
+        description: Latitude (mapas).
+      - name: ponto_lon
+        description: Longitude (mapas).
+      - name: cultura
+        description: Cultura.
+      - name: safra_referencia
+        description: Safra de referência.
+      - name: cenario
+        description: Cenário.
+      - name: nm_cenario
+        description: Nome do cenário.
+      - name: ordem_cenario
+        description: Ordem de exibição.
+      - name: anos_clima
+        description: Anos de clima no cenário.
+      - name: exposicao_real
+        description: Exposição (R$).
+      - name: taxa_perda_esperada
+        description: Taxa de perda esperada no cenário.
+      - name: perda_esperada_bruta
+        description: Perda esperada bruta (R$).
+      - name: perda_esperada_liquida
+        description: Perda esperada líquida de seguro (R$).
+      - name: perda_p95_bruta
+        description: P95 da perda dentro do cenário (R$).
+      - name: perda_esperada_p90_modelo
+        description: Perda esperada com o P90 calibrado da taxa (R$).
+      - name: variacao_vs_base
+        description: Perda esperada do cenário / perda do cenário base − 1.
+      - name: ranking_perda
+        description: Posição do município (com crédito) no ranking de perda esperada do cenário × cultura.
+      - name: fracao_mitigada_seguro
+        description: Fração mitigada por seguro usada.

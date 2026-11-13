@@ -35,3 +35,6 @@ mlartifacts/
 Thumbs.db
 .idea/
 .vscode/
+
+# MLflow (rastreamento local, SQLite habilita o registro de modelos)
+mlflow.db

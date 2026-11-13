@@ -6,3 +6,14 @@ psr,Trigo,trigo,trigo,NM_CULTURA_GLOBAL
 mdcr,6720,soja,soja,"cdProduto ""SOJA"""
 mdcr,5080,milho,milho_sem_ciclo,"cdProduto ""MILHO"": a MDCR não separa 1ª e 2ª safra"
 mdcr,7100,trigo,trigo,"cdProduto ""TRIGO"""
+zarc,Soja,soja,soja,Nome_cultura do ZARC
+zarc,Milho,milho,milho_1a_safra,"Nome até 2021/22; renomeado para ""Milho 1ª Safra"" depois"
+zarc,Milho 1ª Safra,milho,milho_1a_safra,Nome na tábua 2025/26
+zarc,Milho 2ª Safra,milho,milho_2a_safra,Nome_cultura do ZARC; zoneado só no PR
+zarc,Trigo Sequeiro,trigo,trigo,"Nome até 2021/22; renomeado para ""Trigo"" depois. Exclui Trigo - Duplo Propósito"
+zarc,Trigo,trigo,trigo,Nome na tábua 2025/26. Exclui Trigo - Duplo Propósito
+pam,2713,soja,soja,SIDRA tabela 1612: Soja (em grão)
+pam,2716,trigo,trigo,SIDRA tabela 1612: Trigo (em grão)
+pam,2711,milho,milho_sem_ciclo,SIDRA tabela 1612: Milho (em grão) total; antes de 2003 é a única série
+pam,114253,milho,milho_1a_safra,SIDRA tabela 839: Milho 1ª safra (desde 2003)
+pam,114254,milho,milho_2a_safra,SIDRA tabela 839: Milho 2ª safra (desde 2003)

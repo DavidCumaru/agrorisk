@@ -32,13 +32,35 @@ jobs:
       - name: Testes (sem rede)
         run: uv run pytest
 
-      - name: dbt build (DuckDB em memória, amostra real em tests/fixtures/bronze)
+      - name: dbt build (amostra real em tests/fixtures/bronze)
         working-directory: dbt
         env:
           DBT_TARGET: ci
           DBT_PROFILES_DIR: .
           AGRORISK_BRONZE_DIR: ../tests/fixtures/bronze
-        # reconciliacao_fonte compara com a base completa da API; não faz sentido na amostra
+          AGRORISK_DATA_DIR: ../tests/fixtures
+          AGRORISK_CI_DUCKDB_PATH: ci.duckdb
+        # base_completa: testes de cobertura total (todos os municípios, reconciliação com a
+        # API); não fazem sentido na amostra
         run: |
           uv run dbt parse
-          uv run dbt build --exclude tag:reconciliacao_fonte
+          uv run dbt build --exclude tag:base_completa
+
+      - name: dbt docs (lineage) e checagem de documentação da Gold
+        working-directory: dbt
+        env:
+          DBT_TARGET: ci
+          DBT_PROFILES_DIR: .
+          AGRORISK_BRONZE_DIR: ../tests/fixtures/bronze
+          AGRORISK_DATA_DIR: ../tests/fixtures
+          AGRORISK_CI_DUCKDB_PATH: ci.duckdb
+        run: |
+          uv run dbt docs generate --static
+          uv run python ../scripts/gerar_docs_gold.py --verificar
+
+      - name: Publicar dbt docs (HTML estático com lineage) como artefato
+        uses: actions/upload-artifact@v7
+        with:
+          name: dbt-docs
+          path: dbt/target/static_index.html
+          retention-days: 30

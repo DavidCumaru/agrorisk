@@ -1,0 +1,32 @@
+version: 2
+
+# Consumidores da camada Gold. Aparecem no fim do lineage do dbt docs: mostram quem quebra
+# se um modelo mudar.
+exposures:
+  - name: painel_exposicao_risco_climatico
+    label: Painel de exposição ao risco climático
+    type: dashboard
+    maturity: medium
+    description: >
+      Painel para a diretoria de riscos e de crédito: exposição de custeio, cobertura do seguro
+      e taxa de perda por município, cultura e safra (mapa, ranking e filtro por fase ENSO).
+      Implementação prevista em Streamlit (Fase 6); a tabela também serve para Power BI e Qlik.
+    depends_on:
+      - ref('mart_exposicao_risco')
+      - ref('dim_municipio')
+      - ref('dim_safra')
+    owner:
+      name: Time de dados AgroRisk
+
+  - name: modelo_taxa_perda
+    label: Modelo de taxa de perda (pré-safra e com clima observado)
+    type: ml
+    maturity: low
+    description: >
+      Baseline (histórico), GLM Tweedie e LightGBM Tweedie com validação temporal e espacial
+      (Fase 4). Treina nas linhas com tem_alvo e pontua todas as células para os cenários.
+    depends_on:
+      - ref('mart_features_risco')
+      - ref('dim_cenario')
+    owner:
+      name: Time de dados AgroRisk

@@ -26,8 +26,9 @@ def copy_sample(con: duckdb.DuckDBPyConnection, select_sql: str, dest: Path) -> 
 
 
 def main() -> None:
-    if DST.exists():
-        shutil.rmtree(DST)
+    for pasta in (DST, ROOT / "tests" / "fixtures" / "ml"):
+        if pasta.exists():
+            shutil.rmtree(pasta)
     con = duckdb.connect()
     con.execute("SELECT setseed(0.42)")
 
@@ -79,6 +80,91 @@ def main() -> None:
             DST / rel / "part.parquet",
         )
         print(f"{rel}: {n}")
+
+    fase2(con)
+
+
+# Municípios da amostra da Fase 2: dois do PR (todos os 4 ciclos zoneados, inclusive milho 2ª)
+# e um do RS (trigo). Série de clima inteira: SPI e climatologia precisam de 1991-2020.
+MUNICIPIOS_FASE2 = ("4104808", "4127700", "4306106")  # Cascavel, Toledo, Cruz Alta
+
+
+def fase2(con: duckdb.DuckDBPyConnection) -> None:
+    lista = ", ".join(f"'{m}'" for m in MUNICIPIOS_FASE2)
+    for part in sorted((SRC / "clima" / "power_diario").glob("uf=*/cd_municipio=*")):
+        if part.name.split("=")[1] in MUNICIPIOS_FASE2:
+            rel = part.relative_to(SRC)
+            src = (part / "part.parquet").as_posix()
+            n = copy_sample(con, f"SELECT * FROM '{src}'", DST / rel / "part.parquet")
+            print(f"{rel}: {n}")
+    for uf_dir in sorted((SRC / "ibge" / "malha_municipios").glob("uf=*")):
+        src = (uf_dir / "part.parquet").as_posix()
+        rel = uf_dir.relative_to(SRC)
+        n = copy_sample(
+            con,
+            f"SELECT * FROM '{src}' WHERE codarea IN ({lista})",
+            DST / rel / "part.parquet",
+        )
+        print(f"{rel}: {n}")
+    n = copy_sample(
+        con,
+        f"SELECT * FROM '{(SRC / 'enso' / 'oni' / 'part.parquet').as_posix()}'",
+        DST / "enso" / "oni" / "part.parquet",
+    )
+    print(f"enso/oni: {n}")
+    for safra_dir in sorted((SRC / "zarc" / "tabua_risco").glob("safra=*")):
+        src = (safra_dir / "part.parquet").as_posix()
+        rel = safra_dir.relative_to(SRC)
+        n = copy_sample(
+            con,
+            f"SELECT * FROM '{src}' WHERE geocodigo IN ({lista})",
+            DST / rel / "part.parquet",
+        )
+        print(f"{rel}: {n}")
+    fase3(con, lista)
+    fase5(con, lista)
+
+
+def fase3(con: duckdb.DuckDBPyConnection, lista: str) -> None:
+    """PAM só dos municípios da amostra; bioma do escopo inteiro (a dim_municipio exige)."""
+    for part in sorted((SRC / "pam").glob("tabela=*/produto=*/uf=*")):
+        src = (part / "part.parquet").as_posix()
+        rel = part.relative_to(SRC)
+        n = copy_sample(
+            con,
+            f"SELECT * FROM '{src}' WHERE cd_municipio IN ({lista})",
+            DST / rel / "part.parquet",
+        )
+        print(f"{rel}: {n}")
+    src = (SRC / "ibge" / "bioma" / "part.parquet").as_posix()
+    n = copy_sample(
+        con,
+        f"SELECT * FROM '{src}' WHERE \"Sigla da UF\" IN ('PR', 'SC', 'RS')",
+        DST / "ibge" / "bioma" / "part.parquet",
+    )
+    print(f"ibge/bioma: {n}")
+
+
+def fase5(con: duckdb.DuckDBPyConnection, lista: str) -> None:
+    """Crédito da safra de referência (anos de emissão 2025 e 2026) e a simulação de cenários
+    dos municípios da amostra: o CI exercita a cadeia exposição -> cenários."""
+    for part in sorted((SRC / "mdcr" / "custeio_municipio_produto").glob("uf=*/ano=*")):
+        if part.name not in ("ano=2025", "ano=2026"):
+            continue
+        src = (part / "part.parquet").as_posix()
+        rel = part.relative_to(SRC)
+        n = copy_sample(
+            con, f"SELECT * FROM '{src}' WHERE codIbge IN ({lista})", DST / rel / "part.parquet"
+        )
+        print(f"{rel}: {n}")
+    sim = ROOT / "data" / "ml" / "score_simulacao"
+    for part in sorted(sim.glob("safra_ref=*")):
+        src = (part / "part.parquet").as_posix()
+        destino = (
+            ROOT / "tests" / "fixtures" / "ml" / "score_simulacao" / part.name / "part.parquet"
+        )
+        n = copy_sample(con, f"SELECT * FROM '{src}' WHERE cd_municipio_ibge IN ({lista})", destino)
+        print(f"ml/score_simulacao/{part.name}: {n}")
 
 
 if __name__ == "__main__":

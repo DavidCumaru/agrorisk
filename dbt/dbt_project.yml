@@ -17,6 +17,10 @@ vars:
   # Mês-base da deflação. Fixo (não "o último disponível") para os números publicados no
   # portfólio não mudarem a cada carga mensal do IPCA.
   ipca_mes_base: "2025-12-01"
+  # Fase 5 (cenários): safra cuja exposição de crédito é estressada e fração da perda bruta
+  # absorvida por seguro (parâmetro de política: 0 = perda bruta; ver docs/adr/0011).
+  safra_referencia: 2025
+  fracao_mitigada_seguro: 0.0
 
 models:
   agrorisk:
@@ -33,6 +37,8 @@ models:
       +schema: gold
       +materialized: table
       +tags: ["gold"]
+      score:
+        +tags: ["gold", "score"]
       +persist_docs:
         relation: true
         columns: true

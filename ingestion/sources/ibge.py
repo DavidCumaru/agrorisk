@@ -6,8 +6,12 @@ municípios do PR, todos com microrregiao.mesorregiao preenchidas.
 
 from __future__ import annotations
 
+import io
+import math
+
 import httpx
 import pandas as pd
+from shapely.geometry import shape
 
 from ingestion.http import get_json
 
@@ -49,3 +53,71 @@ def fetch_uf(client: httpx.Client, uf_codigo_ibge: str) -> pd.DataFrame:
     if not isinstance(payload, list) or not payload:
         raise RuntimeError(f"IBGE: nenhum município para UF {uf_codigo_ibge}")
     return flatten(payload)
+
+
+# ---------------------------------------------------------------------------------------
+# Malha municipal (API de malhas v3) e ponto representativo de cada município
+# ---------------------------------------------------------------------------------------
+# Verificado em 2026-11-13: GeoJSON FeatureCollection, properties = {"codarea": "4100103"},
+# geometria Polygon (MultiPolygon é possível em outras UFs). PR = 399 polígonos, 728 KB.
+MALHA_URL = (
+    "https://servicodados.ibge.gov.br/api/v3/malhas/estados/{uf}"
+    "?formato=application/vnd.geo%2Bjson&intrarregiao=municipio&qualidade=intermediaria"
+)
+
+
+def fetch_malha(client: httpx.Client, uf_codigo_ibge: str) -> dict:
+    payload = get_json(client, MALHA_URL.format(uf=uf_codigo_ibge))
+    if payload.get("type") != "FeatureCollection" or not payload.get("features"):
+        raise RuntimeError(f"IBGE malha {uf_codigo_ibge}: GeoJSON vazio ou inesperado")
+    return payload
+
+
+def pontos_representativos(geojson: dict) -> pd.DataFrame:
+    """Um ponto por município para consultar o clima.
+
+    Centroide geométrico quando ele cai dentro do polígono; senão (município côncavo ou
+    com ilhas), `representative_point()`, que é garantidamente interno. Coordenadas em graus
+    (SIRGAS 2000 ~ WGS84 nesta escala). A área usa uma aproximação equiretangular, suficiente
+    para descrever o tamanho relativo dos municípios.
+    """
+    rows = []
+    for feat in geojson["features"]:
+        geom = shape(feat["geometry"])
+        centroid = geom.centroid
+        inside = geom.contains(centroid)
+        point = centroid if inside else geom.representative_point()
+        km_por_grau_lat = 111.32
+        km_por_grau_lon = 111.32 * math.cos(math.radians(centroid.y))
+        rows.append(
+            {
+                "codarea": str(feat["properties"]["codarea"]),
+                "ponto_lat": f"{point.y:.5f}",
+                "ponto_lon": f"{point.x:.5f}",
+                "metodo_ponto": "centroide" if inside else "ponto_interno",
+                "area_km2_aprox": f"{geom.area * km_por_grau_lat * km_por_grau_lon:.1f}",
+                "geometria_wkt": geom.wkt,
+            }
+        )
+    return pd.DataFrame(rows, dtype=str)
+
+
+# ---------------------------------------------------------------------------------------
+# Bioma predominante por município (IBGE, 2024)
+# ---------------------------------------------------------------------------------------
+# Verificado em 2026-11-13: CSV UTF-8 com BOM, ';', 5.579 municípios, colunas
+# "Geocódigo;Nome do município;Sigla da UF;Bioma predominante". O bioma predominante é o de
+# maior área no município, segundo o mapa de biomas 1:250.000 (IBGE, 2019).
+BIOMA_URL = (
+    "https://geoftp.ibge.gov.br/informacoes_ambientais/estudos_ambientais/biomas/documentos/"
+    "Bioma_Predominante_por_Municipio_2024.csv"
+)
+BIOMA_COLUNAS = ("Geocódigo", "Nome do município", "Sigla da UF", "Bioma predominante")
+
+
+def parse_bioma(texto: str) -> pd.DataFrame:
+    df = pd.read_csv(io.StringIO(texto.lstrip("﻿")), sep=";", dtype=str, keep_default_na=False)
+    faltando = set(BIOMA_COLUNAS) - set(df.columns)
+    if faltando:
+        raise RuntimeError(f"IBGE bioma: colunas ausentes {sorted(faltando)}")
+    return df

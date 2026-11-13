@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -82,4 +83,13 @@ class Manifest:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self.path)
+        # No Windows, antivírus/indexador às vezes seguram o arquivo por alguns ms e o rename
+        # falha com "Acesso negado" (aconteceu na carga do clima). Tenta de novo antes de falhar.
+        for tentativa in range(5):
+            try:
+                os.replace(tmp, self.path)
+                return
+            except PermissionError:
+                if tentativa == 4:
+                    raise
+                time.sleep(0.2 * (tentativa + 1))

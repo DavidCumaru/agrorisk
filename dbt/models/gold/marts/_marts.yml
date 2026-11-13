@@ -1,0 +1,258 @@
+version: 2
+
+models:
+  - name: mart_features_risco
+    description: >
+      Base de modelagem da Fase 4. Grão = município × ciclo × safra (2006/07 até a última safra
+      com clima completo), para os 1.191 municípios e 4 ciclos. tem_alvo marca as células com
+      apólices aptas (treino/validação); as demais servem ao scoring. Blocos de colunas:
+      [pre] conhecido no plantio (histórico só de safras anteriores, PAM já publicada, ZARC, ONI
+      pré-plantio), [real] clima realizado, [alvo] taxa de perda e o peso (IS).
+      NULLs permitidos estão listados no teste assert_mart_features_sem_nulos_inesperados.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo, safra_inicio]}
+    columns:
+      - name: cd_municipio_ibge
+        description: Município (FK dim_municipio).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipio'), field: cd_municipio_ibge}
+      - name: ciclo
+        description: Ciclo da cultura (FK dim_cultura).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_cultura'), field: ciclo}
+      - name: cultura
+        description: soja | milho | trigo.
+      - name: safra_inicio
+        description: Ano de início da safra (FK dim_safra). Chave da validação temporal.
+      - name: ano_safra
+        description: Rótulo 'aaaa/aa'.
+      - name: uf
+        description: UF.
+      - name: cd_mesorregiao
+        description: Mesorregião, o bloco da validação espacial.
+      - name: nm_mesorregiao
+        description: Nome da mesorregião.
+      - name: bioma
+        description: Bioma predominante (Mata Atlântica | Pampa | Cerrado).
+      - name: celula_clima_id
+        description: Célula da grade de clima (municípios com o mesmo id têm o mesmo clima).
+      - name: tem_alvo
+        description: "[alvo] A célula tem apólices aptas do PSR."
+      - name: dt_fim_ciclo
+        description: "[alvo] Fim da janela de colheita da safra (referência de maturidade)."
+      - name: dt_corte_psr
+        description: "[alvo] Data de corte da base do PSR (última apólice emitida)."
+      - name: flag_alvo_maduro
+        description: "[alvo] Tem alvo E a colheita terminou ao menos 12 meses antes do corte do PSR. Só estas células entram no treino/validação: em safras recentes os sinistros ainda não foram pagos (ex.: milho 2ª 2024 e trigo 2025 com 0% de indenizadas)."
+        data_tests: [not_null]
+      - name: apolices
+        description: "[alvo] Número de apólices aptas na célula."
+      - name: is_total
+        description: "[alvo] Soma da importância segurada (R$ nominais). Peso/exposição do modelo Tweedie."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1.0e+12}
+              config: {where: "tem_alvo"}
+      - name: is_total_real
+        description: "[alvo] IS em R$ do mês-base do IPCA."
+      - name: indenizacao
+        description: "[alvo] Soma das indenizações (R$ nominais)."
+      - name: indenizacao_real
+        description: "[alvo] Indenizações em R$ do mês-base."
+      - name: taxa_perda
+        description: "[alvo] Taxa de perda (loss cost) = Σ indenização / Σ IS. ALVO PRINCIPAL."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: frequencia
+        description: "[alvo] Apólices indenizadas / apólices."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: severidade
+        description: "[alvo] Σ indenização / Σ IS das apólices indenizadas (0 sem sinistro)."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: area_km2_aprox
+        description: "[pre] Área aproximada do município (km²)."
+      - name: zarc_decendios_risco20
+        description: "[pre] Largura da janela de risco 20% do ZARC (decêndios): aptidão climática."
+      - name: origem_plantio
+        description: "[pre] Origem da data de plantio de referência (zarc_municipio, mediana_uf, mediana_escopo)."
+      - name: oni_pre_plantio
+        description: "[pre] ONI da estação que termina no mês anterior ao plantio."
+      - name: fase_enso_pre_plantio
+        description: "[pre] Fase ENSO nessa estação."
+      - name: hist_mun_taxa_perda
+        description: "[pre] Taxa de perda do município × ciclo em todas as safras ANTERIORES. É o baseline da Fase 4. NULL = sem histórico."
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: hist_mun_frequencia
+        description: "[pre] Frequência de sinistro do município × ciclo nas safras anteriores."
+      - name: hist_mun_is
+        description: "[pre] IS acumulada nas safras anteriores (credibilidade do histórico)."
+      - name: hist_mun_apolices
+        description: "[pre] Apólices acumuladas nas safras anteriores."
+      - name: hist_mun_safras_com_apolice
+        description: "[pre] Safras anteriores com pelo menos uma apólice."
+      - name: hist_meso_taxa_perda
+        description: "[pre] Taxa de perda histórica da mesorregião × ciclo (safras anteriores)."
+      - name: hist_uf_taxa_perda
+        description: "[pre] Taxa de perda histórica da UF × ciclo (safras anteriores)."
+      - name: area_segurada_safra_anterior_ha
+        description: "[pre] Área segurada no PSR na safra anterior (ha)."
+      - name: penetracao_seguro_area
+        description: "[pre] Área segurada na safra anterior / área plantada no último ano publicado da PAM. Pode passar de 1 (PAM e PSR medem coisas diferentes)."
+      - name: ultimo_ano_pam
+        description: "[pre] Último ano da PAM publicado na data de plantio (a PAM de y sai por volta de set/y+1)."
+      - name: pam_anos_com_producao
+        description: "[pre] Anos com rendimento informado na janela de 10 anos."
+      - name: rend_media_10a_kg_ha
+        description: "[pre] Rendimento médio dos últimos 10 anos publicados (kg/ha)."
+      - name: rend_tendencia_kg_ha_ano
+        description: "[pre] Inclinação da tendência do rendimento (kg/ha por ano): ganho tecnológico."
+      - name: rend_cv_residual_10a
+        description: "[pre] Volatilidade do rendimento em torno da tendência (erro-padrão dos resíduos / média). Exige pelo menos 5 anos."
+      - name: rend_ultimo_ano_kg_ha
+        description: "[pre] Rendimento no último ano publicado."
+      - name: area_plantada_ultimo_ano_ha
+        description: "[pre] Área plantada no último ano publicado (0 = cultura ausente)."
+      - name: fase_enso_safra
+        description: "[real] Fase ENSO da primavera da safra (dim_safra). Usada para classificar cenários."
+      - name: oni_trimestre_plantio
+        description: "[real] ONI da estação centrada no plantio."
+      - name: fase_enso_plantio
+        description: "[real] Fase ENSO da estação centrada no plantio."
+      - name: prec_ciclo_mm
+        description: "[real] Chuva acumulada no ciclo (mm)."
+      - name: prec_ciclo_anomalia_pct
+        description: "[real] Anomalia (%) da chuva do ciclo frente à climatologia 1991-2020."
+      - name: prec_estabelecimento_mm
+        description: "[real] Chuva na fase de estabelecimento (mm)."
+      - name: prec_reprodutivo_mm
+        description: "[real] Chuva no florescimento + enchimento (mm)."
+      - name: prec_reprodutivo_anomalia_pct
+        description: "[real] Anomalia (%) da chuva reprodutiva."
+      - name: prec_colheita_mm
+        description: "[real] Chuva na colheita (mm)."
+      - name: prec_colheita_anomalia_pct
+        description: "[real] Anomalia (%) da chuva na colheita."
+      - name: dias_chuva_forte_colheita
+        description: "[real] Dias >= 20 mm na colheita."
+      - name: max_dias_secos_ciclo
+        description: "[real] Maior sequência de dias secos (< 1 mm) no ciclo."
+      - name: max_dias_secos_reprodutivo
+        description: "[real] Maior sequência de dias secos no período reprodutivo."
+      - name: dias_tmax32_florescimento
+        description: "[real] Dias com Tmax > 32 °C no florescimento."
+      - name: tmax_media_florescimento
+        description: "[real] Tmax média no florescimento (°C)."
+      - name: dias_geada_reprodutivo
+        description: "[real] Dias com Tmin <= 2 °C no período reprodutivo (proxy fraco de geada na grade de ~55 km)."
+      - name: dias_geada_ciclo
+        description: "[real] Dias com Tmin <= 2 °C no ciclo inteiro."
+      - name: tmin_minima_ciclo
+        description: "[real] Menor Tmin do ciclo (°C)."
+      - name: rad_media_ciclo_mj_m2
+        description: "[real] Radiação média diária no ciclo (MJ/m²/dia)."
+      - name: spi1_florescimento
+        description: "[real] SPI de 1 mês no mês central do florescimento."
+      - name: spi3_fim_enchimento
+        description: "[real] SPI de 3 meses no fim do enchimento."
+
+  - name: mart_exposicao_risco
+    description: >
+      Base de BI (Power BI, Qlik, Streamlit). Grão = município × cultura × safra. Exposição de
+      crédito de custeio (MDCR), seguro subvencionado (PSR) e atributos do município numa
+      tabela larga. Milho no nível cultura (o crédito não separa os ciclos). Valores em R$ do
+      mês-base do IPCA. A perda esperada por cenário entra na Fase 5.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, cultura, safra_inicio]}
+    columns:
+      - name: cd_municipio_ibge
+        data_type: varchar
+        description: Código IBGE do município.
+        constraints:
+          - type: not_null
+      - name: nm_municipio
+        data_type: varchar
+        description: Nome do município.
+      - name: uf
+        data_type: varchar
+        description: UF.
+      - name: nm_mesorregiao
+        data_type: varchar
+        description: Mesorregião.
+      - name: bioma
+        data_type: varchar
+        description: Bioma predominante.
+      - name: ponto_lat
+        data_type: double
+        description: Latitude (para mapas).
+      - name: ponto_lon
+        data_type: double
+        description: Longitude (para mapas).
+      - name: cultura
+        data_type: varchar
+        description: soja | milho | trigo.
+        constraints:
+          - type: not_null
+      - name: safra_inicio
+        data_type: integer
+        description: Ano de início da safra.
+        constraints:
+          - type: not_null
+      - name: ano_safra
+        data_type: varchar
+        description: Rótulo 'aaaa/aa'.
+      - name: fase_enso_safra
+        data_type: varchar
+        description: Fase ENSO da primavera da safra.
+      - name: custeio_real
+        data_type: double
+        description: Crédito de custeio contratado (exposição), R$ do mês-base. 0 = sem crédito.
+      - name: area_custeio_ha
+        data_type: double
+        description: Área financiada (ha).
+      - name: apolices
+        data_type: bigint
+        description: Apólices aptas do PSR.
+      - name: area_segurada_ha
+        data_type: double
+        description: Área segurada no PSR (ha).
+      - name: is_real
+        data_type: double
+        description: Importância segurada, R$ do mês-base.
+      - name: premio_real
+        data_type: double
+        description: Prêmio líquido, R$ do mês-base.
+      - name: subvencao_real
+        data_type: double
+        description: Subvenção federal, R$ do mês-base.
+      - name: indenizacao_real
+        data_type: double
+        description: Indenizações, R$ do mês-base.
+      - name: taxa_perda_observada
+        data_type: double
+        description: Σ indenização / Σ IS (valores nominais). NULL sem seguro.
+      - name: sinistralidade
+        data_type: double
+        description: Indenização / prêmio (visão da seguradora). NULL sem seguro.
+      - name: razao_is_custeio
+        data_type: double
+        description: IS / custeio. Ordem de grandeza da proteção do seguro sobre a exposição (não é penetração exata).
+      - name: tem_credito
+        data_type: boolean
+        description: Há crédito de custeio na célula.
+      - name: tem_seguro
+        data_type: boolean
+        description: Há apólices aptas na célula.

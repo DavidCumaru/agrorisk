@@ -1,0 +1,5 @@
+ciclo,cultura,decendio_inicio_ano_agricola,quantil_plantio,observacao
+soja,soja,19,0.25,Rotação a partir de jul (dec 19). Quantil 0.25 = início da janela: crédito e propostas com pico em agosto indicam plantio em outubro
+milho_1a_safra,milho,19,0.25,Rotação a partir de jul. Quantil 0.25 pelo mesmo motivo da soja
+milho_2a_safra,milho,19,0.5,Rotação a partir de jul (janela dez-mar fica contígua). Mediana: safrinha entra após a soja e as propostas têm pico em fevereiro; 0.25 daria dezembro
+trigo,trigo,1,0.5,Rotação a partir de jan (janela abr-jul contígua). Mediana: abril no norte do PR e junho no RS e SC

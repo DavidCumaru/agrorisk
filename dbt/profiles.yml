@@ -11,10 +11,11 @@ agrorisk:
       settings:
         memory_limit: "4GB"   # deixa folga para o Airflow no Docker numa máquina de 16 GB
 
-    # CI: banco em memória, roda sobre amostras pequenas em tests/fixtures.
+    # CI: amostras pequenas em tests/fixtures. Em memória por padrão; o workflow usa um
+    # arquivo para que `dbt docs generate` (outro processo) enxergue as tabelas no catálogo.
     ci:
       type: duckdb
-      path: ":memory:"
+      path: "{{ env_var('AGRORISK_CI_DUCKDB_PATH', ':memory:') }}"
       threads: 2
 
     # Portabilidade (Fase 3): mesmo projeto, outro adapter. Requer `uv sync --group snowflake`.

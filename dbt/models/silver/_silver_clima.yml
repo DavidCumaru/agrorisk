@@ -1,0 +1,131 @@
+version: 2
+
+models:
+  - name: stg_power__clima_diario
+    description: Clima diário NASA POWER no ponto representativo de cada município. Grão = município × dia.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, dt]}
+    columns:
+      - name: cd_municipio_ibge
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_ibge__municipios'), field: cd_municipio_ibge}
+      - name: dt
+        data_tests: [not_null]
+      - name: prec_mm
+        description: Precipitação corrigida (PRECTOTCORR), mm/dia.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 500}
+      - name: tmax_c
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: -15, max_value: 50}
+      - name: tmin_c
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: -20, max_value: 40}
+
+  - name: stg_ibge__malha_municipios
+    description: Ponto de consulta do clima (centroide ou ponto interno) e área aproximada. Grão = município.
+    columns:
+      - name: cd_municipio_ibge
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_ibge__municipios'), field: cd_municipio_ibge}
+      - name: metodo_ponto
+        data_tests:
+          - accepted_values:
+              arguments: {values: [centroide, ponto_interno]}
+
+  - name: stg_noaa__oni
+    description: ONI por estação (trimestre móvel), com o mês central como data. Grão = estação.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [dt_mes_central]}
+    columns:
+      - name: oni
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: -4, max_value: 4}
+
+  - name: int_enso__fases
+    description: Fase ENSO por estação pela regra da NOAA (ONI >= +0,5 ou <= -0,5 por 5 estações seguidas).
+    columns:
+      - name: fase_enso
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [el_nino, la_nina, neutro]}
+
+  - name: stg_zarc__janelas_plantio
+    description: Janelas de plantio do ZARC (formato longo), só decêndios indicados. Grão = município × ciclo × grupo × solo × nível de manejo × decêndio.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo, cd_grupo_ciclo, cd_solo, cd_nivel_manejo, decendio]}
+    columns:
+      - name: decendio
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 1, max_value: 36}
+      - name: risco_pct
+        data_tests:
+          - accepted_values:
+              arguments: {values: [20, 30, 40]}
+
+  - name: int_zarc__plantio_referencia
+    description: Data de plantio de referência (mediana circular das janelas de risco 20%) por município × ciclo.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo]}
+    columns:
+      - name: origem_plantio
+        description: zarc_municipio | mediana_uf | mediana_escopo (município sem zoneamento para o ciclo).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [zarc_municipio, mediana_uf, mediana_escopo]}
+      - name: decendio_plantio
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: 1, max_value: 36}
+      - name: mes_plantio
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 1, max_value: 12}
+
+  - name: int_fenologia__janelas
+    description: Datas de início e fim de cada fase fenológica, por município × ciclo × safra × fase.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, ciclo, safra_inicio, fase]}
+    columns:
+      - name: dt_plantio
+        data_tests: [not_null]
+
+  - name: int_clima__mensal
+    description: Precipitação mensal por município; NULL em mês incompleto. Grão = município × mês.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, dt_mes]}
+
+  - name: int_clima__spi_mensal
+    description: SPI de 1 e 3 meses (gama de Thom, referência 1991-2020). Modelo Python no dbt. Grão = município × mês.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [cd_municipio_ibge, dt_mes]}
+    columns:
+      - name: spi_1m
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: -5, max_value: 5}
+      - name: spi_3m
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: -5, max_value: 5}

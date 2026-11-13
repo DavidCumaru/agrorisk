@@ -36,6 +36,10 @@ UFS_ESCOPO: tuple[str, ...] = tuple(os.getenv("AGRORISK_UFS", "PR,SC,RS").split(
 UF_CODIGO_IBGE = {"PR": "41", "SC": "42", "RS": "43"}
 MDCR_PRIMEIRO_ANO = 2013
 MDCR_ULTIMO_ANO = date.today().year
+# Clima desde 1991: a climatologia de referência é 1991-2020 (normal climatológica da OMM).
+CLIMA_INICIO = "19910101"
+# Tábua do ZARC usada como calendário de referência (janelas são climatológicas; ADR 0008).
+ZARC_SAFRA_REFERENCIA = os.getenv("AGRORISK_ZARC_SAFRA", "2025/2026")
 
 # Assets do Airflow (nome -> URI). As DAGs Bronze publicam; a DAG de transformação consome.
 ASSETS = {
@@ -43,6 +47,15 @@ ASSETS = {
     "bronze_mdcr": "file:///opt/agrorisk/data/bronze/mdcr",
     "bronze_ipca": "file:///opt/agrorisk/data/bronze/ipca",
     "bronze_ibge": "file:///opt/agrorisk/data/bronze/ibge",
+    "bronze_clima": "file:///opt/agrorisk/data/bronze/clima",
+    "bronze_enso": "file:///opt/agrorisk/data/bronze/enso",
+    "bronze_zarc": "file:///opt/agrorisk/data/bronze/zarc",
+    "bronze_pam": "file:///opt/agrorisk/data/bronze/pam",
+}
+# Assets da Gold: transform_dbt publica; o scoring consome e publica o resultado.
+ASSETS_GOLD = {
+    "gold_features": "file:///opt/agrorisk/data/warehouse/gold/mart_features_risco",
+    "gold_score": "file:///opt/agrorisk/data/warehouse/gold/fct_score_risco",
 }
 
 # dados.agricultura.gov.br tem um WAF que responde com página HTML ao User-Agent padrão

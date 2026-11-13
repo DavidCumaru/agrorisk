@@ -46,3 +46,44 @@ seeds:
         data_tests:
           - valor_entre:
               arguments: {min_value: 1, max_value: 12}
+
+  - name: seed_fenologia
+    description: >
+      Fases fenológicas por ciclo, em dias após o plantio. São aproximações agronômicas típicas
+      para cultivares de ciclo médio no Sul; servem para posicionar as janelas climáticas e
+      devem ser refinadas (ex.: por grupo de maturação). Ver docs/adr/0008.
+    config:
+      column_types: {ciclo: varchar, fase: varchar, ordem: integer, dia_inicio: integer, dia_fim: integer, descricao: varchar}
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [ciclo, fase]}
+    columns:
+      - name: fase
+        data_tests:
+          - accepted_values:
+              arguments: {values: [estabelecimento, vegetativo, florescimento, enchimento, colheita]}
+
+  - name: seed_ciclo
+    description: Ciclos do escopo, o decêndio que inicia a rotação circular das janelas do ZARC e o quantil do plantio típico.
+    config:
+      column_types: {ciclo: varchar, cultura: varchar, decendio_inicio_ano_agricola: integer, quantil_plantio: double, observacao: varchar}
+    columns:
+      - name: ciclo
+        data_tests: [unique, not_null]
+      - name: decendio_inicio_ano_agricola
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 1, max_value: 36}
+      - name: quantil_plantio
+        description: Posição do plantio típico dentro da janela de risco 20% do ZARC (0 = início, 1 = fim).
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+
+  - name: seed_cenario
+    description: Cenários climáticos da Fase 5 (base, La Niña, El Niño, estresse P95). Origem da dim_cenario.
+    config:
+      column_types: {cenario: varchar, nome: varchar, ordem: integer, fase_enso_filtro: varchar, quantil: double, descricao: varchar}
+    columns:
+      - name: cenario
+        data_tests: [unique, not_null]
