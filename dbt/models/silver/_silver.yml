@@ -1,0 +1,179 @@
+version: 2
+
+models:
+  # ------------------------------------------------------------------------------------
+  # PSR
+  # ------------------------------------------------------------------------------------
+  - name: stg_psr__apolices
+    description: >
+      Apólices do PSR tipadas e deduplicadas, todas as UFs e culturas. Grão: apólice
+      (id_proposta). Problemas de qualidade viram flags; nenhuma linha é descartada aqui.
+    columns:
+      - name: id_proposta
+        description: Identificador da proposta no SISSER (chave da apólice).
+        data_tests: [unique, not_null]
+      - name: dt_proposta
+        description: Data de contratação da proposta. Referência do ano-safra.
+        data_tests: [not_null]
+      - name: dt_inicio_vigencia
+        description: Início de vigência; NULL quando a fonte traz a data de carga 22-23/07/2016 (todo 2006-2015).
+      - name: uf
+        data_tests: [not_null]
+      - name: cd_municipio_ibge
+        description: Geocódigo IBGE de 7 dígitos; NULL quando a fonte traz valor inválido ('-').
+      - name: cultura_fonte
+        description: NM_CULTURA_GLOBAL como veio (ex. 'Milho 2ª safra').
+      - name: tipo_seguro
+        description: NM_CLASSIF_PRODUTO (PRODUTIVIDADE, CUSTEIO...). NULL em 100% de 2006-2015.
+      - name: nivel_cobertura
+        description: Fração coberta da produtividade (0-1]. NULL quando a fonte traz valor fora da faixa.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+      - name: taxa_premio
+        description: Prêmio / importância segurada, como fração.
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 0, max_value: 1}
+              config: {severity: warn}  # 59 apólices no escopo acima de 1 (docs/fontes.md)
+      - name: vl_importancia_segurada
+        description: VL_LIMITE_GARANTIA, R$ nominais. Denominador da taxa de perda.
+      - name: vl_indenizacao
+        description: Indenização paga, R$ nominais; 0 quando não houve aviso de sinistro.
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: 0}
+      - name: status_sinistro
+        description: sem_aviso | avisado_sem_indenizacao | indenizado.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [sem_aviso, avisado_sem_indenizacao, indenizado]
+      - name: segurado_hash
+        description: SHA-256 com sal do documento (já mascarado na fonte). Permite contar produtores sem guardar o identificador.
+
+  - name: int_psr__apolices_escopo
+    description: >
+      Apólices do MVP (PR/SC/RS × soja, milho 1ª/2ª safra, trigo) com cultura harmonizada,
+      ano-safra (regra em seed_calendario_safra) e valores em R$ do mês-base do IPCA.
+      Grão: apólice. flag_apto_alvo marca as apólices usáveis no cálculo da taxa de perda.
+    columns:
+      - name: id_proposta
+        data_tests: [unique, not_null]
+      - name: cultura
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [soja, milho, trigo]}
+      - name: ciclo
+        data_tests:
+          - accepted_values:
+              arguments: {values: [soja, milho_1a_safra, milho_2a_safra, trigo]}
+      - name: uf
+        data_tests:
+          - accepted_values:
+              arguments: {values: [PR, SC, RS]}
+      - name: cd_municipio_ibge
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ibge__municipios')
+                field: cd_municipio_ibge
+      - name: safra_inicio
+        description: Ano em que a safra começa (2023 = safra 2023/24).
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: 2005, max_value: 2030}
+      - name: ano_safra
+        description: Rótulo 'aaaa/aa' da safra.
+        data_tests: [not_null]
+      - name: fator_ipca
+        description: Multiplicador IPCA do mês da proposta até o mês-base (var ipca_mes_base).
+        data_tests: [not_null]
+      - name: flag_apto_alvo
+        description: Geocódigo válido e da UF, IS > 0 e indenização <= IS.
+        data_tests: [not_null]
+
+  # ------------------------------------------------------------------------------------
+  # MDCR
+  # ------------------------------------------------------------------------------------
+  - name: stg_mdcr__custeio_municipio
+    description: >
+      Custeio contratado por município × produto × mês, tipado, todas as atividades e
+      produtos. Grão: as 14 dimensões da fonte, resumidas em id_linha.
+    columns:
+      - name: id_linha
+        description: md5 das 14 dimensões da fonte.
+        data_tests: [unique, not_null]
+      - name: uf
+        description: UF derivada do prefixo do código IBGE (cdEstado é código interno do BCB).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [PR, SC, RS]}
+      - name: cd_municipio_ibge
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ibge__municipios')
+                field: cd_municipio_ibge
+      - name: mes_emissao
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 1, max_value: 12}
+      - name: vl_custeio
+        description: Valor contratado, R$ nominais.
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments: {min_value: 0}
+      - name: area_custeio_ha
+        description: Área financiada (ha). Zero em operações sem área (ex. pecuária, cooperativas).
+
+  - name: stg_mdcr__custeio_uf
+    description: Custeio agregado por UF × produto × mês (recurso CusteioRegiaoUFProduto). Só reconciliação.
+
+  - name: int_mdcr__custeio_escopo
+    description: >
+      Custeio de soja, milho e trigo no PR/SC/RS, com ano-safra pelo mês de emissão e valores
+      em R$ do mês-base. Milho sem separação de ciclo (limitação da fonte).
+    columns:
+      - name: id_linha
+        data_tests: [unique, not_null]
+      - name: cultura
+        data_tests:
+          - accepted_values:
+              arguments: {values: [soja, milho, trigo]}
+      - name: safra_inicio
+        data_tests: [not_null]
+      - name: fator_ipca
+        description: NULL só nos meses ainda sem IPCA publicado.
+        data_tests:
+          - not_null:
+              config:
+                # o IPCA do mês m sai por volta do dia 10 de m+1
+                where: "dt_mes_emissao <= current_date - interval 45 day"
+
+  # ------------------------------------------------------------------------------------
+  # Referências
+  # ------------------------------------------------------------------------------------
+  - name: stg_ipca__mensal
+    description: IPCA mensal, número-índice encadeado e fator para o mês-base.
+    data_tests:
+      - combinacao_unica:
+          arguments: {columns: [dt_mes]}
+    columns:
+      - name: fator_para_base
+        data_tests: [not_null]
+
+  - name: stg_ibge__municipios
+    description: "Municípios do PR/SC/RS (IBGE Localidades). Grão: município."
+    columns:
+      - name: cd_municipio_ibge
+        data_tests: [unique, not_null]
+      - name: nm_mesorregiao
+        data_tests: [not_null]

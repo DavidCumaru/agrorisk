@@ -1,0 +1,54 @@
+version: 2
+
+# Bronze = Parquet escrito pelas DAGs de ingestão (docs/adr/0002). O dbt só lê.
+# AGRORISK_BRONZE_DIR é absoluto no container e no CI; no host, relativo a dbt/.
+sources:
+  - name: bronze
+    description: >
+      Dados como vieram das fontes (campos de negócio em VARCHAR), com metadados de
+      ingestão. Única transformação na entrada: minimização de PII do PSR.
+    tables:
+      - name: psr_apolices
+        description: Apólices do PSR/SISSER (MAPA), uma partição por arquivo publicado.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/psr/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 400, period: day}  # fonte declarada como anual
+
+      - name: mdcr_custeio_municipio_produto
+        description: Custeio contratado por município × produto × mês (BCB/SICOR), partição UF × ano.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/mdcr/custeio_municipio_produto/*/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 45, period: day}
+
+      - name: mdcr_custeio_uf_produto
+        description: Custeio agregado por UF × produto × mês; usado só para reconciliar os totais municipais.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/mdcr/custeio_uf_produto/*/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 45, period: day}
+
+      - name: ipca_sgs_433
+        description: IPCA, variação mensal em % (SGS 433). Decimal com PONTO, ao contrário das demais fontes.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/ipca/sgs_433/part.parquet')"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 45, period: day}
+
+      - name: ibge_municipios
+        description: Municípios do IBGE (API Localidades) com micro/mesorregião, partição por UF.
+        config:
+          meta:
+            external_location: "read_parquet('{{ env_var('AGRORISK_BRONZE_DIR', '../data/bronze') }}/ibge/municipios/*/part.parquet', hive_partitioning = true)"
+          loaded_at_field: "cast(_extracted_at as timestamp)"
+          freshness:
+            warn_after: {count: 400, period: day}

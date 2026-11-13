@@ -1,0 +1,8 @@
+fonte,valor_fonte,cultura,ciclo,observacao
+psr,Soja,soja,soja,NM_CULTURA_GLOBAL
+psr,Milho 1ª safra,milho,milho_1a_safra,NM_CULTURA_GLOBAL
+psr,Milho 2ª safra,milho,milho_2a_safra,NM_CULTURA_GLOBAL
+psr,Trigo,trigo,trigo,NM_CULTURA_GLOBAL
+mdcr,6720,soja,soja,"cdProduto ""SOJA"""
+mdcr,5080,milho,milho_sem_ciclo,"cdProduto ""MILHO"": a MDCR não separa 1ª e 2ª safra"
+mdcr,7100,trigo,trigo,"cdProduto ""TRIGO"""

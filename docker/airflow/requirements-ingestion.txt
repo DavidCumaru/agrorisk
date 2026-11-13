@@ -1,0 +1,7 @@
+# Mantenha em sincronia com [project.dependencies] do pyproject.toml.
+# pandas/httpx/tenacity/pyarrow são resolvidos pelos constraints do Airflow.
+httpx>=0.28,<0.29
+tenacity>=9,<10
+pandas>=2.2
+pyarrow>=18
+duckdb>=1.5.5,<1.6

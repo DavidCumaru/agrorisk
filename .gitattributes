@@ -1,0 +1,5 @@
+# Repositório sempre em LF (o CI roda em Linux); binários nunca são convertidos.
+* text=auto eol=lf
+*.parquet binary
+*.png binary
+*.pdf binary

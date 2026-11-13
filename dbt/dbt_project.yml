@@ -1,0 +1,45 @@
+name: agrorisk
+version: "0.1.0"
+config-version: 2
+profile: agrorisk
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # A raiz do Bronze vem da env var AGRORISK_BRONZE_DIR (ver models/bronze/_sources.yml).
+  # Escopo do MVP: usado em filtros da Silver.
+  ufs_escopo: ["PR", "SC", "RS"]
+  # Mês-base da deflação. Fixo (não "o último disponível") para os números publicados no
+  # portfólio não mudarem a cada carga mensal do IPCA.
+  ipca_mes_base: "2025-12-01"
+
+models:
+  agrorisk:
+    # Bronze no warehouse = views finas sobre os Parquet (sem cópia de dados).
+    bronze:
+      +schema: bronze
+      +materialized: view
+      +tags: ["bronze"]
+    silver:
+      +schema: silver
+      +materialized: table
+      +tags: ["silver"]
+    gold:
+      +schema: gold
+      +materialized: table
+      +tags: ["gold"]
+      +persist_docs:
+        relation: true
+        columns: true
+
+seeds:
+  agrorisk:
+    +schema: ref
+
+data_tests:
+  +store_failures: false

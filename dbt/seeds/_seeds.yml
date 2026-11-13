@@ -1,0 +1,48 @@
+version: 2
+
+seeds:
+  - name: seed_uf
+    description: UFs do escopo com código IBGE e código interno do BCB (cdEstado), validado na ingestão pelo prefixo do codIbge.
+    config:
+      column_types: {uf: varchar, uf_codigo_ibge: varchar, cd_estado_bcb: varchar, uf_nome: varchar}
+    columns:
+      - name: uf
+        data_tests: [unique, not_null]
+
+  - name: seed_cultura_depara
+    description: De-para das culturas de cada fonte para a cultura harmonizada (soja, milho, trigo) e o ciclo.
+    config:
+      column_types: {fonte: varchar, valor_fonte: varchar, cultura: varchar, ciclo: varchar, observacao: varchar}
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            columns: [fonte, valor_fonte]
+    columns:
+      - name: cultura
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [soja, milho, trigo]
+
+  - name: seed_calendario_safra
+    description: >
+      Regra de ano-safra por fonte e ciclo: safra_inicio = ano(data) + desloc_antes_corte se
+      mês(data) < mes_corte, senão desloc_a_partir_corte. Cortes tirados do vale do perfil
+      sazonal de contratação (PSR: DT_PROPOSTA; MDCR: mês de emissão). Ver docs/adr/0006.
+    config:
+      column_types:
+        fonte: varchar
+        ciclo: varchar
+        mes_corte: integer
+        desloc_antes_corte: integer
+        desloc_a_partir_corte: integer
+        justificativa: varchar
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            columns: [fonte, ciclo]
+    columns:
+      - name: mes_corte
+        data_tests:
+          - valor_entre:
+              arguments: {min_value: 1, max_value: 12}

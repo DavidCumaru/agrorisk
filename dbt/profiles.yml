@@ -1,0 +1,30 @@
+# Versionado de propósito: não contém segredos (tudo via env_var).
+# Uso: rodar os comandos a partir de dbt/ ou exportar DBT_PROFILES_DIR=dbt.
+agrorisk:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    # Local: um arquivo DuckDB; o Bronze fica fora dele, em Parquet (ver docs/adr/0002).
+    dev:
+      type: duckdb
+      path: "{{ env_var('AGRORISK_DUCKDB_PATH', '../data/warehouse/agrorisk.duckdb') }}"
+      threads: 4
+      settings:
+        memory_limit: "4GB"   # deixa folga para o Airflow no Docker numa máquina de 16 GB
+
+    # CI: banco em memória, roda sobre amostras pequenas em tests/fixtures.
+    ci:
+      type: duckdb
+      path: ":memory:"
+      threads: 2
+
+    # Portabilidade (Fase 3): mesmo projeto, outro adapter. Requer `uv sync --group snowflake`.
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', '') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', '') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', '') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', '') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'AGRORISK') }}"
+      schema: dev
+      threads: 4

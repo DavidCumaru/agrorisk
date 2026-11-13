@@ -1,0 +1,8 @@
+fonte,ciclo,mes_corte,desloc_antes_corte,desloc_a_partir_corte,justificativa
+psr,soja,4,-1,0,"Propostas concentradas de jun a out; abr-mai já contratam para o plantio de set-nov. Jan-mar (2,1%) ficam na safra corrente."
+psr,milho_1a_safra,4,-1,0,"Mesmo ciclo de verão da soja (pico de jul a set)."
+psr,milho_2a_safra,7,-1,0,"Propostas de dez a mar (90%); vale de jun a ago. Plantio em jan-mar do ano t+1 pertence à safra t/t+1."
+psr,trigo,10,0,1,"Propostas de mar a jun; vale em set-out. Nov-dez contratam o trigo do ano seguinte. Trigo do ano t = safra t/t+1 (convenção Conab)."
+mdcr,soja,4,-1,0,"Emissão 2014-2025: jul-set = 64%; vale em jan (0,4%). Fev-mar (2,6%) ambíguos ficam na safra corrente. Mesmo corte do PSR."
+mdcr,milho_sem_ciclo,5,-1,0,"Dois regimes: PR = safrinha (pico nov-fev), RS/SC = verão (pico jul-set). Vale conjunto em abr (1,9%); mai-jun = pré-custeio do verão no RS/SC."
+mdcr,trigo,10,0,1,"Emissão mar-jun = 72%; vale em set (0,2%). Nov-dez contratam o trigo do ano seguinte. Mesmo corte do PSR."
