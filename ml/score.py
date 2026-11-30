@@ -60,6 +60,17 @@ def ler(consulta: str) -> pd.DataFrame:
         con.close()
 
 
+def prever(modelo: mlflow.pyfunc.PyFuncModel, df: pd.DataFrame) -> np.ndarray:
+    """Previsão de um bundle: seleciona as colunas da assinatura e passa as categóricas como
+    texto (o contrato dos modelos registrados)."""
+    cols = [i.name for i in modelo.metadata.get_input_schema().inputs]
+    entrada = df[cols].copy()
+    for c in entrada.columns:
+        if isinstance(entrada[c].dtype, pd.CategoricalDtype):
+            entrada[c] = entrada[c].astype(str)
+    return np.asarray(modelo.predict(entrada), float)
+
+
 def montar_simulacao(base: pd.DataFrame, clima: pd.DataFrame) -> pd.DataFrame:
     """Produto município × ciclo × ano de clima: features fixas da safra de referência com o
     bloco climático trocado pelo de cada ano histórico."""
@@ -90,12 +101,6 @@ def simular(safra_ref: int) -> pd.DataFrame:
 
     modelo, reg = carregar_bundle(MODELO_TAXA)
     modelo_p90, reg_p90 = carregar_bundle(MODELO_P90)
-    entrada = sim.copy()
-    for c in entrada.columns:  # os modelos registrados recebem categóricas como texto
-        if isinstance(entrada[c].dtype, pd.CategoricalDtype):
-            entrada[c] = entrada[c].astype(str)
-    cols = [i.name for i in modelo.metadata.get_input_schema().inputs]
-    cols_p90 = [i.name for i in modelo_p90.metadata.get_input_schema().inputs]
 
     saida = pd.DataFrame(
         {
@@ -105,8 +110,8 @@ def simular(safra_ref: int) -> pd.DataFrame:
             "safra_referencia": safra_ref,
             "safra_clima": sim["safra_clima"].to_numpy(),
             "fase_enso_clima": sim["fase_enso_safra"].astype(str).to_numpy(),
-            "taxa_perda_prevista": np.asarray(modelo.predict(entrada[cols]), float),
-            "taxa_perda_p90": np.asarray(modelo_p90.predict(entrada[cols_p90]), float),
+            "taxa_perda_prevista": prever(modelo, sim),
+            "taxa_perda_p90": prever(modelo_p90, sim),
         }
     )
     saida["modelo"] = f"{reg['nome']}@v{reg['versao']}"

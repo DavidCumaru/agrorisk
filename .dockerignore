@@ -1,4 +1,11 @@
-# A imagem só precisa dos requirements em docker/airflow/; o código entra por volume.
+# Imagem do Airflow: só os requirements em docker/airflow/ (o código entra por volume).
+# Imagem do produto (API + dashboard): lock de dependências e o código servido.
 *
 !docker/airflow/requirements-ingestion.txt
 !docker/airflow/requirements-ml.txt
+!pyproject.toml
+!uv.lock
+!servico/**
+!api/**
+!app/**
+**/__pycache__

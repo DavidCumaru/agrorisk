@@ -1,6 +1,7 @@
 """Treino final, registro no MLflow e explicabilidade (SHAP).
 
-    uv run python -m ml.final      # depois de `python -m ml.avaliar`
+    uv run python -m ml.final                      # depois de `python -m ml.avaliar`
+    uv run python -m ml.final --somente-exportar   # só refaz os bundles do champion
 
 - Campeão de cada versão (pré-safra e clima) = menor deviance no período de SELEÇÃO da
   validação temporal (docs/ml/comparacao_modelos.csv). O teste final não entra na escolha.
@@ -15,6 +16,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import shutil
@@ -138,11 +140,32 @@ def exportar_bundle(nome: str, versao_reg: str) -> None:
         shutil.rmtree(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     mlflow.artifacts.download_artifacts(f"models:/{nome}/{versao_reg}", dst_path=str(destino))
+    # Proveniência junto do bundle (o container não lê o registro): tags da versão e
+    # parâmetros do run de treino, como o intervalo de safras usado (o monitoramento usa).
+    cliente = MlflowClient()
+    mv = cliente.get_model_version(nome, str(versao_reg))
+    registro = {
+        "nome": nome,
+        "versao": str(versao_reg),
+        "alias": "champion",
+        "run_id": mv.run_id,
+        "tags": dict(mv.tags),
+        "parametros_treino": dict(cliente.get_run(mv.run_id).data.params),
+    }
     (destino / "registro.json").write_text(
-        json.dumps({"nome": nome, "versao": str(versao_reg), "alias": "champion"}, indent=2),
-        encoding="utf-8",
+        json.dumps(registro, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     log.info("bundle exportado: %s", destino)
+
+
+def reexportar_champions() -> None:
+    """Reexporta os bundles das versões champion atuais, sem retreinar."""
+    rastreamento.configurar()
+    cliente = MlflowClient()
+    for nome in [NOME_REGISTRO.format(versao=v) for v in ("pre_safra", "clima")] + [
+        "agrorisk_taxa_perda_clima_p90"
+    ]:
+        exportar_bundle(nome, cliente.get_model_version_by_alias(nome, "champion").version)
 
 
 def explicar(m, x: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
@@ -241,17 +264,26 @@ def explicar(m, x: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
     return imp
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--somente-exportar",
+        action="store_true",
+        help="só reexporta os bundles das versões champion (sem retreinar)",
+    )
+    if parser.parse_args(argv).somente_exportar:
+        reexportar_champions()
+        return
     df = data.carregar(somente_treino=True).reset_index(drop=True)
     categorias = categorias_treino(df)
     rastreamento.configurar()
+    safras = f"{df.safra_inicio.min()}-{df.safra_inicio.max()}"
 
     for versao in ("pre_safra", "clima"):
         campeao = escolher_campeao(versao)
         tipos = ["glm", "lightgbm"] if campeao == "conjunto" else [campeao]
         with mlflow.start_run(run_name=f"final-{versao}-{campeao}"):
-            safras = f"{df.safra_inicio.min()}-{df.safra_inicio.max()}"
             mlflow.log_params(
                 {"versao": versao, "modelo": campeao, "celulas": len(df),
                  "tweedie_power": models.TWEEDIE_POWER, "safras": safras}
@@ -276,7 +308,7 @@ def main() -> None:
 
     fator = float(pd.read_csv(SAIDA / "cobertura_p90.csv")["fator_conformal"].iloc[0])
     with mlflow.start_run(run_name="final-clima-quantil-p90"):
-        mlflow.log_param("fator_conformal", fator)
+        mlflow.log_params({"fator_conformal": fator, "safras": safras})
         q, cols = ajustar("quantil_p90", "clima", df)
         modelo = ModeloAgroRisk([(q, cols)], categorias, fator=fator)
         registrar(modelo, exemplo_entrada(df, cols), "agrorisk_taxa_perda_clima_p90",

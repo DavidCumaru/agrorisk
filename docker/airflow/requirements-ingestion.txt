@@ -5,4 +5,4 @@ tenacity>=9,<10
 pandas>=2.2
 pyarrow>=18
 duckdb>=1.5.5,<1.6
-shapely>=2.0
+shapely>=2.0  # o snapshot (orient_polygons, >=2.1) roda no ml-venv, não aqui

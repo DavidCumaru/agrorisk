@@ -14,8 +14,8 @@ a safra.
 **Escopo do MVP:** PR, SC e RS · soja, milho e trigo · seguro desde 2006/07, crédito desde 2013 ·
 unidade de análise: município (IBGE) × cultura × ano-safra.
 
-> 🚧 **Status: Fase 5 (crédito e cenários) concluída; próxima: Fase 6 (API, dashboard e
-> monitoramento).**
+> 🚧 **Status: Fase 6 (API, dashboard e monitoramento) concluída; próxima: Fase 7
+> (documentação e storytelling).**
 
 **Resultado principal (safra 2025/26, R$ 27,0 bi de custeio no PR, SC e RS):** a perda
 climática esperada é de R$ 643 mi (2,4% da exposição) num ano climatologicamente normal,
@@ -35,7 +35,9 @@ Fontes públicas ──► Bronze (Parquet + metadados) ──► Silver (dbt) �
  ENSO, IBGE, ZARC      idempotente, com backfill       ano-safra, IPCA     e marts p/ ML e BI
                                                                               │
                                     modelos (baseline → GLM Tweedie → LightGBM)
-                                    cenários ENSO → perda esperada → API + dashboard
+                                    cenários ENSO → perda esperada (fct_score_risco)
+                                                                              │
+                          monitoramento ──► snapshot versionado (data/serving) ──► API + dashboard
 ```
 
 | Camada | Ferramenta | Onde |
@@ -44,6 +46,10 @@ Fontes públicas ──► Bronze (Parquet + metadados) ──► Silver (dbt) �
 | Ingestão | Python 3.12, httpx, DuckDB | `ingestion/` |
 | Transformação | dbt-core 1.12 + dbt-duckdb (perfil alternativo Snowflake) | `dbt/` |
 | Warehouse local | DuckDB | `data/warehouse/` (não versionado) |
+| Modelagem | LightGBM, scikit-learn, MLflow (registro, alias champion) | `ml/` |
+| Serving | snapshot Parquet versionado, troca atômica | `servico/` |
+| API | FastAPI | `api/` |
+| Dashboard | Streamlit + Plotly | `app/` |
 | Qualidade | testes dbt, pytest, ruff, GitHub Actions | `dbt/tests/`, `tests/`, `.github/` |
 
 **Camada Gold (star schema):** fatos `fct_apolice_psr`, `fct_credito_custeio`,
@@ -64,7 +70,7 @@ Pré-requisitos: [uv](https://docs.astral.sh/uv/) e, para o Airflow, Docker Desk
 Windows). O uv instala o Python 3.12 sozinho.
 
 ```bash
-uv sync                                   # cria .venv com tudo (ingestão, dbt, dev)
+uv sync                                   # cria .venv com tudo (ingestão, dbt, ML, produto, dev)
 uv run pytest                             # testes unitários (sem rede)
 uv run pytest -m network                  # testes de contrato contra as APIs reais
 
@@ -114,6 +120,22 @@ uv run python -m ml.score --safra-referencia 2025     # 1.191 mun. × 4 ciclos �
 cd dbt && uv run dbt build --profiles-dir . --select tag:score assert_score_reconcilia_credito   --vars '{safra_referencia: 2025, fracao_mitigada_seguro: 0.0}'
 ```
 
+Produto (API, dashboard e monitoramento sobre o snapshot publicado):
+
+```bash
+uv run python -m ml.monitoramento            # frescor, deriva (PSI), domínio, estabilidade, backtest
+uv run python -m servico.snapshot            # valida e publica data/serving/v=<id> (ponteiro ATUAL)
+uv run uvicorn api.main:app --reload         # API: http://localhost:8000/docs
+uv run streamlit run app/dashboard.py        # dashboard: http://localhost:8501
+# ou em containers (imagem própria, snapshot somente leitura):
+docker compose --profile produto up -d --build api dashboard
+```
+
+Exemplo: `curl -X POST localhost:8000/operacoes/avaliar -H "Content-Type: application/json"
+-d '{"cd_municipio_ibge":"4104808","cultura":"soja","valor_credito":1000000}'` devolve a
+perda esperada da operação em cada cenário, a faixa de risco e o snapshot usado. Decisões:
+[`docs/adr/0012`](docs/adr/0012-serving-por-snapshot-e-monitoramento.md).
+
 Airflow:
 
 ```bash
@@ -124,7 +146,8 @@ docker compose exec airflow-scheduler airflow dags test agrorisk_smoke
 #       bronze_clima (POWER), bronze_zarc, bronze_estrutura (PAM, bioma),
 #       bronze_referencias (IPCA, ONI, IBGE),
 #       transform_dbt (disparada por qualquer Asset do Bronze),
-#       score_risco (disparada pela Gold; outra safra: conf {"safra_referencia": 2026})
+#       score_risco (disparada pela Gold: scoring -> dbt -> monitoramento -> snapshot;
+#                    outra safra: conf {"safra_referencia": 2026})
 docker compose down
 ```
 

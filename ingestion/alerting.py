@@ -27,16 +27,23 @@ def format_failure(context: dict[str, Any]) -> str:
     return f":red_circle: AgroRisk falhou | dag={dag_id} task={task} run={run_id} | erro={exc!r}"
 
 
-def on_failure_callback(context: dict[str, Any]) -> None:
-    message = format_failure(context)
+def enviar_alerta(message: str) -> bool:
+    """Loga em ERROR e, se houver webhook configurado, envia. Retorna se o envio ocorreu.
+    Usado pelas falhas de DAG e pelo monitoramento do modelo."""
     log.error(message)
     url = os.getenv("AGRORISK_ALERT_WEBHOOK_URL")
     if not url:
-        return
+        return False
     try:
         httpx.post(url, json={"text": message}, timeout=10).raise_for_status()
     except httpx.HTTPError as exc:  # alerta nunca deve derrubar a task
         log.error("Falha ao enviar alerta para o webhook: %s", exc)
+        return False
+    return True
+
+
+def on_failure_callback(context: dict[str, Any]) -> None:
+    enviar_alerta(format_failure(context))
 
 
 DEFAULT_ARGS: dict[str, Any] = {

@@ -141,5 +141,43 @@ services:
       _AIRFLOW_WWW_USER_PASSWORD: ${_AIRFLOW_WWW_USER_PASSWORD:-airflow}
     user: "0:0"
 
+  # ---------------------------------------------------------------- produto
+  # API e dashboard leem o snapshot publicado pela DAG score_risco (somente leitura).
+  # Subir:  docker compose --profile produto up -d --build api dashboard
+  api:
+    profiles: ["produto"]
+    build:
+      context: .
+      dockerfile: docker/produto/Dockerfile
+    image: agrorisk-produto:1.0
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      AGRORISK_API_KEY: ${AGRORISK_API_KEY:-}
+    volumes:
+      - ./data/serving:/dados/serving:ro
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/saude')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  dashboard:
+    profiles: ["produto"]
+    image: agrorisk-produto:1.0
+    command: ["streamlit", "run", "app/dashboard.py", "--server.port", "8501",
+              "--server.address", "0.0.0.0", "--server.headless", "true",
+              "--browser.gatherUsageStats", "false"]
+    volumes:
+      - ./data/serving:/dados/serving:ro
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   postgres-db-volume:

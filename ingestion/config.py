@@ -56,6 +56,7 @@ ASSETS = {
 ASSETS_GOLD = {
     "gold_features": "file:///opt/agrorisk/data/warehouse/gold/mart_features_risco",
     "gold_score": "file:///opt/agrorisk/data/warehouse/gold/fct_score_risco",
+    "serving_snapshot": "file:///opt/agrorisk/data/serving",
 }
 
 # dados.agricultura.gov.br tem um WAF que responde com página HTML ao User-Agent padrão
